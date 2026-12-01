@@ -1139,7 +1139,7 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 148개 자기수정 사례와 기존 refill 경합 근거를 함께 사용해 해당 작업 주제를 닫았다.
 
 구체적인 다음 검토 주제는 [남은 규격 검토 작업 목록](RVA23_REMAINING_REVIEW.md)에
-정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 46개를 연결하며,
+정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 44개를 연결하며,
 기능 결함 수 또는 전체 규격 조항 수를 뜻하지 않는다. 인덱스·생성 문서의
 일치와 요구사항 누락/중복은 필수 감사가 확인한다. 실제 조항 충족 여부는
 각 연결 문서의 소스·실행·예외·상태·순서 근거를 검토해 판정해야 한다.
@@ -1172,5 +1172,31 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 `python scripts/audit_instruction_fetch_parcels.py`는 위 두 보고서의 현재
 RTL/테스트 소스, 실행 파일과 원시 로그를 대조하고
 `out/rva23/fetch_parcel_review.json`을 생성한다. 이 근거로 `ifetch.1`의
-자연 정렬 배치 검토를 닫았다. `ifetch.2`의 snoop와 명령 가시성 검토는
-별도로 추적한다.
+자연 정렬 배치 검토를 닫았다.
+
+## Ziccif의 SRAM 쓰기와 FENCE.I 이후 명령 가시성
+
+- SRAM에서 유효한 쓰기를 수락해 활성 바이트를 기록하는 사이클에
+  snoop가 발생한다. SoC는 주소와 바이트 마스크를 코어 래퍼에 전달한다.
+  I-Cache는 해당 resident line을 무효화하고 같은 사이클의 같은 라인 요청을
+  막는다. 진행 중인 리필이 겹치면 이후 데이터가 도착해도 그 라인을 유효화하지
+  않는다. 마지막 beat와 snoop 또는 전체 invalidate가 동시에 오는 경우도
+  유효화 조건에서 차단한다.
+- 앞서 수락한 fetch에는 이미 읽은 64비트 워드가 돌아올 수 있다.
+  `FENCE.I`는 ROB head에서 LSU가 비워지고 이전 CPU 스토어의 완료가
+  반환될 때까지 기다린다. 정상 retire에서 I-Cache를 무효화하고, frontend
+  redirect가 fetch queue와 epoch를 갱신한다. 이전 epoch의 응답은 응답
+  슬롯을 해제할 수 있으나 새 fetch queue를 채우지 못한다. M-mode 분기
+  타깃 버퍼도 `FENCE.I`에서 비운다. 이 검토 범위는 단일 hart와 SoC SRAM이다.
+- 메모리 시험은 마지막 beat의 invalidate, 중간 beat의 코드 snoop,
+  응답이 막힌 동안의 invalidate를 검사했다. 전체 SoC의 debug 쓰기
+  시험은 대상 32비트 위치 16개에서 마지막 쓰기 응답 뒤 `FENCE.I`를
+  retire한 이후 새 명령만 실행되는지 검사했다.
+- CPU가 직접 코드를 수정한 후 `FENCE.I`를 실행하는 동일 ELF를 Sail과
+  RV64 H/V RTL에서 비교했다. 자연 정렬된 16/32비트의 모든 라인 위치를 포함한
+  148개 사례에서 패치 전후 296회 실행 및 이벤트 2,968건이 일치했다.
+  두 명령 폭에서 이전 명령 실행 및 잘못된 rd 쓰기를 주입한 대조군 4개를 거부했다.
+
+`python scripts/audit_instruction_fetch_visibility.py`로 RTL, 실행 파일,
+트레이스와 원시 로그를 다시 대조하고 `out/rva23/fetch_visibility_review.json`을
+생성한다. 이 근거로 `ifetch.2`를 닫았다.

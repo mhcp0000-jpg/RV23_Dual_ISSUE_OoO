@@ -290,5 +290,38 @@
       "rtl/vendor/hardfloat/HardFloat_specialize.vi": "c252f7e1638f63838f66e6f469bf86fdec0e4396f6b0be69172623a26519307c",
       "rtl/vendor/hardfloat/HardFloat_localFuncs.vi": "e6e8d53f362dc2c9fe14c9b0edbc73bc6367d8899276b3384e947a17029b5d50"
     }
+  },
+  "after_wrapper": {
+    "cycles": 2436703,
+    "instructions": 2997696,
+    "ipc": 1.2302262524402852,
+    "elf_sha256": "821b317ff86eba5f7809c7e8dc3cdb765686b5fa94544d3921d132d68ab62f43",
+    "packet": [
+      1129119745,
+      10,
+      2436703,
+      0,
+      2997696,
+      0,
+      59893,
+      59156,
+      8151,
+      36410,
+      64687,
+      9
+    ],
+    "run": {
+      "exit_code": 0,
+      "seconds": 472.402,
+      "log": "out/performance/wrapped_coremark/o2_scalar_10/simulation.log",
+      "log_sha256": "5618642edf8c51e82fb8a514ed2d81b1dbdadc90073f5ea29fb27bd309499c1c",
+      "expected_failure": null,
+      "passed": true,
+      "host_timeout_seconds": 5000
+    },
+    "rtl_commit": "f6eafef",
+    "report_sha256": "92d2a6a8c39f9fa09bd255eb80707a13fcc095c0de0de8aa8e5ce34cbbc2cf49",
+    "model_binary_sha256": "d9896389a53885a424df66b6a334e8ffbb644334f9d8d51592510aa8a744c6b0",
+    "wrapped_core_sha256": "37a31be41e12971d8cf1d0ff8a514f6d80522bbc38e3ccf62e0ff9f3c6ec5a6e"
   }
 }
