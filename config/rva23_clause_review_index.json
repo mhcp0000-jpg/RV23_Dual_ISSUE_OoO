@@ -260,12 +260,29 @@
       ],
       "open_items": [
         {
-          "id": "ifetch.1",
-          "topic": "Review the aligned parcel argument for resident hits and every refill beat placement."
-        },
-        {
           "id": "ifetch.2",
           "topic": "Connect accepted-store snoops, refill ownership and frontend invalidation to instruction visibility."
+        }
+      ],
+      "resolved_items": [
+        {
+          "id": "ifetch.1",
+          "topic": "Review the aligned parcel argument for resident hits and every refill beat placement.",
+          "disposition": "Naturally aligned 16- and 32-bit instructions lie entirely within a single 64-bit resident bank read or refill beat at every line placement. Current-wrapper evidence covers 16 aligned 32-bit locations under concurrent debug writes and resident paired bank reads. Instruction visibility remains under ifetch.2.",
+          "review_document": "docs/RVA23_PROFILE_CONTRACT_REVIEW.md",
+          "checks": [
+            "audit_instruction_fetch_parcels.py"
+          ],
+          "reports": [
+            "out/rva23/fetch_parcel_review.json"
+          ],
+          "source_paths": [
+            "rtl/soc/rv23_core.sv",
+            "rtl/soc/rv23_if_adapter.sv",
+            "rtl/soc/rv23_cache.sv",
+            "rtl/soc/rv_local_to_axi_bridge.sv",
+            "rtl/frontend/rv_fetch_queue.sv"
+          ]
         }
       ]
     },

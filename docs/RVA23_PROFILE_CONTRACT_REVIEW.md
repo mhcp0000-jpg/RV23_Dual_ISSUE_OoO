@@ -1145,3 +1145,32 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 각 연결 문서의 소스·실행·예외·상태·순서 근거를 검토해 판정해야 한다.
 
 이 검토로 기본 확장 RV64I/M/A/F/D/C/B/V와 Ss1p13/H의 모든 조항 검토가 끝난 것은 아니다. 명령의 legal/illegal encoding, vector configuration/state/restart, S/VS/HS 상태 전이와 PMA/ordering의 기존 지향성·ACT 근거를 세부 조항에 연결하는 작업은 `RVA23_IMPLEMENTATION_CHECKLIST.md`에서 계속 추적한다. 어떤 행도 전체 프로파일 인증 또는 합성 타이밍 sign-off로 사용하지 않는다.
+
+## Ziccif의 정렬 위치와 64비트 읽기 계약
+
+[RVA23의 Ziccif 항목](https://docs.riscv.org/reference/rva23/v1.0/rva23-profiles.html)은
+캐시 가능하고 일관성 있는 주 메모리에서 명령 fetch를 지원하고, 자연 정렬된
+최대 32비트 fetch를 원자적으로 제공하도록 요구한다. 정렬된 16비트 명령은
+64바이트 라인 내 32개 위치, 정렬된 32비트 명령은 16개 위치를 갖는다.
+
+- `rv23_if_adapter`는 16바이트 정렬 블록을 주소 A와 A+8의 두 64비트 읽기로
+  가져온다. 한쪽 응답이 늦으면 먼저 받은 쪽을 보관한다. 자연 정렬된 명령은
+  64비트 경계를 넘지 않아 이 두 응답 사이의 시점 차이가 명령 내부 바이트를
+  섞지 않는다. `rv_fetch_queue`가 압축 명령 한 parcel 또는 32비트 명령 두
+  parcel을 고를 때도 자연 정렬된 두 parcel은 같은 응답에 있다.
+- 캐시 히트에서는 `rv23_cache`가 주소 비트 3에 해당하는 뱅크에서 64비트
+  워드를 한 번 읽는다. 캐시 미스에서는 `rv_local_to_axi_bridge`가 64비트
+  AXI beat별로 데이터를 저장해 반환하고, 캐시는 요청한 워드 하나를 선택한다.
+  중간 beat를 놓치거나 오류가 나면 성공한 부분 라인을 설치하지 않는다.
+  리필을 여러 beat로 받더라도 한 명령의 바이트를 서로 다른 beat에서 모으지 않는다.
+- 최신 wrapper의 명령 fetch 동시 쓰기 시험은 32비트 위치 16개 전부에서
+  이전 또는 새 명령만 retire되는지 확인했다. 대상 리필 중 쓰기 496건을
+  관찰했다. RV64 OoO 시험에서는 다음 사이클에 응답한 resident 명령 뱅크
+  쌍 151건을 확인했다. 16비트 위치는 단일 parcel이라는 데이터 경로
+  근거로 검토했다. 동시 쓰기 시험의 범위는 32비트다.
+
+`python scripts/audit_instruction_fetch_parcels.py`는 위 두 보고서의 현재
+RTL/테스트 소스, 실행 파일과 원시 로그를 대조하고
+`out/rva23/fetch_parcel_review.json`을 생성한다. 이 근거로 `ifetch.1`의
+자연 정렬 배치 검토를 닫았다. `ifetch.2`의 snoop와 명령 가시성 검토는
+별도로 추적한다.

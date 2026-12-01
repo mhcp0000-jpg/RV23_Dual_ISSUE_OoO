@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-46개 미완료 검토 주제를 연결한다. 이는 결함 46개라는 뜻이 아니다.
+45개 미완료 검토 주제를 연결한다. 이는 결함 45개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -23,7 +23,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | bitmanip | B, Zicond | 2 | [RVA23_BITMANIP_CLAUSE_REVIEW.md](RVA23_BITMANIP_CLAUSE_REVIEW.md) |
 | compressed | C, Zimop, Zcmop, Zcb | 2 | [RVA23_C_CLAUSE_REVIEW.md](RVA23_C_CLAUSE_REVIEW.md), [RVA23_ZCB_CLAUSE_REVIEW.md](RVA23_ZCB_CLAUSE_REVIEW.md), [RVA23_MOP_CLAUSE_REVIEW.md](RVA23_MOP_CLAUSE_REVIEW.md) |
 | csr_counters | Zicsr, Zicntr, Zihpm | 2 | [RVA23_ZICSR_CLAUSE_REVIEW.md](RVA23_ZICSR_CLAUSE_REVIEW.md), [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
-| ifetch | Ziccif | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
+| ifetch | Ziccif | 1 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | misaligned | Zicclsm | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md), [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md), [RVA23_FP_CLAUSE_REVIEW.md](RVA23_FP_CLAUSE_REVIEW.md) |
 | hints | Zihintpause, Zihintntl, Zicbop | 0 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md), [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md), [RVA23_HINT_CLAUSE_REVIEW.md](RVA23_HINT_CLAUSE_REVIEW.md) |
 | cmo | Zic64b, Zicbom, Zicboz | 3 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md) |
@@ -100,8 +100,13 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 
 ## ifetch: Instruction fetch atomicity
 
-- [ ] `ifetch.1` — Review the aligned parcel argument for resident hits and every refill beat placement.
 - [ ] `ifetch.2` — Connect accepted-store snoops, refill ownership and frontend invalidation to instruction visibility.
+- [x] `ifetch.1` — Review the aligned parcel argument for resident hits and every refill beat placement.
+
+검토 결론: Naturally aligned 16- and 32-bit instructions lie entirely within a single 64-bit resident bank read or refill beat at every line placement. Current-wrapper evidence covers 16 aligned 32-bit locations under concurrent debug writes and resident paired bank reads. Instruction visibility remains under ifetch.2.
+
+근거: [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md)
+
 
 ## misaligned: Main-memory misaligned accesses
 
