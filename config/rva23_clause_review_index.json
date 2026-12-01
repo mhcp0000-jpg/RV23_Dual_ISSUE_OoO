@@ -421,16 +421,32 @@
       ],
       "open_items": [
         {
-          "id": "cmo.1",
-          "topic": "Review management operation authority over all coherent cache copies."
-        },
-        {
           "id": "cmo.2",
           "topic": "Map translation/PMP/PMA and permission-fault priority for each CBO."
         },
         {
           "id": "cmo.3",
           "topic": "Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses."
+        }
+      ],
+      "resolved_items": [
+        {
+          "id": "cmo.1",
+          "topic": "Review management operation authority over all coherent cache copies.",
+          "disposition": "The single-hart SoC drains preceding write-through traffic for CLEAN and invalidates both coherent L1 copies for INVAL and FLUSH. On the current SoC, an executable SRAM line populated through both interfaces refills on both after INVAL and FLUSH, with CLEAN and NOP controls retaining both.",
+          "review_document": "docs/RVA23_CMO_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_cbo_cache_copies.py"
+          ],
+          "reports": [
+            "out/rva23/cbo_cache_copies/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv23_cbo_head.sv",
+            "rtl/soc/rv23_core.sv",
+            "rtl/soc/rv23_cache.sv"
+          ]
         }
       ]
     },

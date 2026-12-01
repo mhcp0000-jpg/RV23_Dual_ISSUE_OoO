@@ -46,3 +46,34 @@ python scripts/audit_rva23_requirements.py --with-integration-evidence --linux-v
 
 각 배치의 assembly·ELF·reference·현재 RTL/model·trace·로그와 snapshot helper
 해시를 확인한다. 전체 RVA23S64 규격 조항 감사는 여전히 진행 중이다.
+
+
+## 공유 SRAM 블록의 캐시 복사본
+
+`rv23_core` 안의 I-Cache와 공유 D-Cache가 이 SoC의 캐시 복사본이다.
+벡터와 스칼라 데이터 접근은 공유 D-Cache로 들어간다. 앞선 스토어의
+write-through 응답이 완료된 뒤 CBO가 ROB head에서 시작되므로 CLEAN이
+별도 writeback을 발생시킬 필요가 없다. INVAL과 FLUSH는 I/D 캐시,
+각 AXI 브리지 및 기존 메모리 소유자가 유휴 상태에 도달하면 같은
+사이클에 두 캐시의 valid 비트를 지운다. 이는 주소 하나를
+지정한 명령에도 두 캐시 전체를 무효화하는 보수적 구현이다.
+[CMO 1.0 캐시 범위와 관리 동작](https://docs.riscv.org/reference/isa/unpriv/cmo.html)
+
+현재 RV64 H/V SoC 시험은 한 SRAM 라인에서 명령을 실행하고, 그 명령의
+워드를 데이터로 읽어 같은 물리 라인의 I/D 복사본을 모두 채운다.
+라인 안의 비정렬 주소로 CBO를 실행하고 다시 호출·로드한다.
+I/D AXI 포트의 수락된 주소와 실제 SRAM 요청의 주소를 대조했다.
+각 주소 요청은 64비트 8-beat burst였다.
+
+| 실행 명령 | retire 전에 관측한 리필 I/D | retire 후 추가 리필 I/D | 해당 시나리오에서 제거된 유효 라인 I/D |
+| --- | --- | --- | --- |
+| NOP | 1 / 1 | 0 / 0 | 0 / 0 |
+| CBO.CLEAN | 1 / 1 | 0 / 0 | 0 / 0 |
+| CBO.INVAL | 1 / 1 | 1 / 1 | 3 / 1 |
+| CBO.FLUSH | 1 / 1 | 1 / 1 | 3 / 1 |
+
+`python scripts/run_cbo_cache_copies.py`로 재현할 수 있다. 결과는
+`out/rva23/cbo_cache_copies/report.json`에 기록한다. 이 시험은 resident
+캐시 복사본의 효과를 검사한다. 코드 변경 뒤 frontend 가시성은 FENCE.I
+계약으로 추적하고, 쓰기 응답과 외부 쓰기 간섭의 순서는 `cmo.3`에서
+별도로 다룬다.
