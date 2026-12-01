@@ -84,3 +84,40 @@ RTL/model·Sail·assembly·ELF·trace·로그·oracle/helper 해시를 연결한
 이 검사는 M-mode FS/VS-enabled 상태의 공유 FP contract이며, 모든 벡터
 명령이나 FP/VS 권한, fault·interrupt·분기 복구의 모든 조합을 포괄하지 않는다.
 나머지 조항의 세부 실행·예외·상태·순서 검토는 계속 진행한다.
+
+## 메모리 세그먼트의 부분 완료와 재시작
+
+V 1.0은 부분 실행된 세그먼트에서 일부 필드가 이미 접근됐을 수 있도록
+허용하며, 세그먼트 단위의 `vstart`로 재시작 위치를 지정한다.
+현 RTL에서는 `rv_vector_engine`이 필드 응답을 받은 뒤 다음 필드로
+진행하고, 모든 필드를 마쳤을 때만 세그먼트 인덱스를 증가시킨다.
+폴트에서는 현재 세그먼트 인덱스를 기록한다. 재시작 요청의 필드
+카운터는 0에서 시작한다.
+[V 1.0 메모리 세그먼트 명세](https://docs.riscv.org/reference/isa/unpriv/v-st-ext)
+
+- Sv39 컴포넌트 시험에서 `vlseg2e32.v`와 `vsseg2e32.v`를 각각
+  실행한다. 세그먼트 0은 첫 페이지에 모두 들어가고, 세그먼트 1의
+  두 번째 필드부터 다음 페이지를 사용한다. 매핑을 제거하면 첫 필드
+  완료 뒤 두 번째 필드에서 폴트가 나고 `vstart=1`이 관찰된다.
+- 폴트 처리 사이에 첫 페이지 데이터를 바꾼 뒤 매핑을 복구한다.
+  load 결과와 store 메모리를 각각 확인해 세그먼트 0은 건너뛰고 세그먼트
+  1의 첫 필드부터 다시 접근했음을 구분한다. 성공 후 `vstart=0`과
+  폴트 전후 응답의 접근 바이트 수도 검사한다.
+- 현재 RV64 H/V SoC와 Sail의 동일 ELF 비교에서 SRAM·Sv39 별칭을 통한
+  스칼라/벡터/AMO 교차 순서 8개 사례(936 이벤트), 스칼라·인덱스
+  벡터의 동일 PC 재시작 4건(524 이벤트), VS/G-stage 세그먼트
+  fault-only-first(2,987 이벤트) 및 whole-register load/store
+  재시작(3,467 이벤트)이 각각 일치했다.
+
+```text
+python scripts/run_vector_memory_engine_checks.py
+python scripts/run_scalar_vector_memory.py
+python scripts/run_indexed_memory_restart.py
+python scripts/run_guest_vector_segment_ff.py
+python scripts/run_guest_vector_segment_ff.py --whole-register
+```
+
+컴포넌트 결과는 `out/rva23/vector_memory_engine/report.json`에 기록한다.
+이번 시험은 Sv39 정상 메모리에서 두 필드인 세그먼트의 부분 완료를 직접
+검사한다. `vector.2`의 나머지 EEW/EMUL 조합과 메모리 형식별 overlap
+검토는 계속 추적한다.

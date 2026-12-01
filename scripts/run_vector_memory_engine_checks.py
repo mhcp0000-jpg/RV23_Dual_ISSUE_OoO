@@ -231,6 +231,57 @@ op('vle64ff.v v8,(a0)',a=address);accesses+=8;state(1);traffic()
 config(4,64,'m2')
 op('vle64ff.v v8,(a0)',a=va+4092,cause=13,tval=va+4096);state(4);traffic()
 second();csr(8,0)
+
+# Element 0 fits on the first page. Element 1 crosses the page boundary
+# between fields, so repair must replay both fields of element 1 only.
+segment_address = va + 4084
+segment_prefix = pa1 + 4084
+
+def set_words(address, values):
+    for index, value in enumerate(values):
+        at = address + 4 * index
+        for lane, byte in enumerate(value.to_bytes(4, 'little')):
+            packet(2, a=at + lane, b=byte)
+        write_ref(at, value, 4)
+
+set_words(segment_prefix, [1, 2, 3])
+set_words(pa2, [4, 5, 6])
+second(0)
+config(3,32)
+op('vmv.v.i v8,7')
+op('vmv.v.i v9,8')
+op('vlseg2e32.v v8,(a0)',a=segment_address,cause=13,tval=va+4096)
+accesses += 12
+state(3,1);traffic()
+csr(8,0)
+elements(8,[1,3,7],32)
+elements(9,[2,8,8],32)
+set_words(segment_prefix,[11,12,13])
+csr(8,1)
+second()
+op('vlseg2e32.v v8,(a0)',a=segment_address)
+accesses += 16
+state(3);traffic()
+elements(8,[1,13,5],32)
+elements(9,[2,4,6],32)
+
+second(0)
+op('vmv.v.i v8,9')
+op('vmv.v.i v9,10')
+op('vsseg2e32.v v8,(a0)',a=segment_address,cause=15,tval=va+4096)
+accesses += 12
+for index,value in enumerate([9,10,9]):
+    write_ref(segment_prefix+4*index,value,4)
+state(3,1);verify(segment_prefix,12);verify(pa2,12);traffic()
+set_words(segment_prefix,[21,22,23])
+second()
+op('vsseg2e32.v v8,(a0)',a=segment_address)
+accesses += 16
+write_ref(segment_prefix+8,9,4)
+for index,value in enumerate([10,9,10]):
+    write_ref(pa2+4*index,value,4)
+state(3);verify(segment_prefix,12);verify(pa2,12);traffic()
+
 # Register overlap restrictions are checked before any physical access.
 config(4,32)
 op('vluxseg2ei32.v v8,(a0),v8',a=address,cause=2)
@@ -339,6 +390,6 @@ with Simulator() as sim:
     model=sim.build('rva23_vector_memory_engine','rv_vector_memory_engine_tb',files)
     model['run']=sim.simulate(model,[f'+vectors={vectors.relative_to(ROOT).as_posix()}']);model['passed']=True
     dump(folder/'report.json',{'passed':True,'scope':'Vector memory owner Bare+Sv39: unit/stride/index/segments/masks/whole/FF/restart and second-page permissions/PBMT; native core integration has separate evidence',
-        'packets':len(program),'physical_byte_accesses':accesses,'coalescing_cases':coalescing_cases,'model':model,'source_sha256':sha(source),
+        'packets':len(program),'physical_byte_accesses':accesses,'coalescing_cases':coalescing_cases,'partial_segment_restarts':2,'model':model,'source_sha256':sha(source),
         'vectors_sha256':sha(vectors),'generator_sha256':sha(__file__)})
     print('PASS vector memory packets',len(program),'physical byte accesses',accesses,flush=True)
