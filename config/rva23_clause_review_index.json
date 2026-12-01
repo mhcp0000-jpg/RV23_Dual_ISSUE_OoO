@@ -476,16 +476,38 @@
           "topic": "Complete the required integer/FP/reduction/mask/permutation instruction and reserved-encoding clause map."
         },
         {
-          "id": "vector.2",
-          "topic": "Review EEW/EMUL, overlap, segment partial completion and restart restrictions by memory family."
-        },
-        {
           "id": "vector.3",
           "topic": "Map vector CSR WARL and context transitions to the state clauses."
         },
         {
           "id": "vector.4",
           "topic": "Complete the timing source-path argument for the mandated Zvkt families."
+        }
+      ],
+      "resolved_items": [
+        {
+          "id": "vector.2",
+          "topic": "Review EEW/EMUL, overlap, segment partial completion and restart restrictions by memory family.",
+          "disposition": "Mapped unit, strided, indexed, mask, fault-only-first and whole-register EEW/EMUL and restart rules. Current native tests check legal and reserved register groups, zero traffic on illegal encodings, and partial segment replay from field zero. Current indexed and guest traces agree with Sail at the directed fault and retry points.",
+          "review_document": "docs/RVA23_VECTOR_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_vector_memory_engine_checks.py",
+            "run_indexed_memory_restart.py",
+            "run_guest_vector_segment_ff.py"
+          ],
+          "reports": [
+            "out/rva23/vector_memory_engine/report.json",
+            "out/rva23/indexed_memory_restart/report.json",
+            "out/rva23/guest_vector_segment_ff/report.json",
+            "out/rva23/guest_vector_whole/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv_vector_decode_pkg.sv",
+            "rtl/backend/rv_vector_engine.sv",
+            "rtl/backend/rv_vector_register_file.sv",
+            "rtl/backend/rv_vector_config.sv",
+            "rtl/backend/rv23_hypervisor_memory_head.sv"
+          ]
         }
       ]
     },

@@ -118,6 +118,28 @@ python scripts/run_guest_vector_segment_ff.py --whole-register
 ```
 
 컴포넌트 결과는 `out/rva23/vector_memory_engine/report.json`에 기록한다.
-이번 시험은 Sv39 정상 메모리에서 두 필드인 세그먼트의 부분 완료를 직접
-검사한다. `vector.2`의 나머지 EEW/EMUL 조합과 메모리 형식별 overlap
-검토는 계속 추적한다.
+이 시험은 Sv39 정상 메모리에서 두 필드인 세그먼트의 부분 완료를 직접
+검사한다.
+
+## 메모리 형식별 EEW와 레지스터 그룹
+
+`decode_vector`의 메모리 패턴으로 형식을 고른 뒤 `rv_vector_engine`의
+`CHECK` 상태에서 레지스터 그룹을 검증한다. 그룹 크기는 1/8~8이고, 정수
+그룹의 시작 레지스터는 그룹 크기에 맞춰 정렬한다. 세그먼트는 register
+31을 넘을 수 없으며 `NFIELDS × EMUL ≤ 8`이 필요하다. 분수 EMUL에서는
+각 필드가 서로 다른 레지스터를 사용한다.
+[V 1.0 명령 형식 및 메모리 명세](https://docs.riscv.org/reference/isa/unpriv/v-st-ext)
+
+| 형식 | 레지스터 사용과 재시작 |
+| --- | --- |
+| 단위·상수 stride, 해당 세그먼트 및 fault-only-first | 명령의 EEW로 데이터 EMUL을 `LMUL × EEW / SEW`로 계산한다. 세그먼트는 같은 인덱스에서 모든 필드를 응답 순으로 처리한다. Fault-only-first는 인덱스 0에서 예외를 내고, 이후의 데이터 폴트에서는 VL을 줄인다. |
+| 순서·비순서 indexed | 데이터는 SEW/LMUL을 따른다. 인덱스는 명령 EEW와 별도 EMUL을 사용한다. 일반 load는 같은 EEW, 낮은 쪽의 좁은 목적지, 또는 높은 쪽의 정수 EMUL 인덱스가 조건인 넓은 목적지만 중첩할 수 있다. Indexed segment load는 인덱스와 모든 목적지 필드가 분리돼야 한다. Store는 인덱스와 데이터가 같은 EEW일 때 같은 소스 레지스터를 공유할 수 있다. |
+| Mask load/store | 한 레지스터에 `ceil(VL / 8)` 바이트를 옮기며 `vstart`는 바이트 인덱스다. 일반 masked load는 목적지 그룹을 마스크 `v0`와 겹쳐 쓸 수 없다. |
+| Whole-register load/store | 명령이 지정한 1·2·4·8 레지스터와 EEW로 길이를 계산한다. VL이나 `vill` 대신 해당 전송 길이와 `vstart`를 사용한다. |
+
+지향성 시험은 읽기·쓰기 중첩 허용 사례 5개에서 결과를 대조하고,
+인덱스 EMUL 1/8의 최소 경계를 확인한다. 예약 사례 12개는 illegal
+instruction과 원래 명령의 `tval`, 메모리 접근 수 불변을 확인한다.
+각 사례는 마스크·그룹 정렬·그룹 범위·서로 다른 EEW·세그먼트 필드
+중첩 중 하나를 구분한다. 이 범위는 `vector.2`의 메모리 형식 검토에
+해당한다.

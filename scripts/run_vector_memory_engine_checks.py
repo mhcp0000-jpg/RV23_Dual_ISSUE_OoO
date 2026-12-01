@@ -120,6 +120,70 @@ values=load('vluxseg3ei32.v v8,(a0),v1',base+0x5001,4,4,fields=3,offsets=[0,16,3
 for field in range(3):elements(8+field,values[field],32)
 op('vluxseg3ei32.v v1,(a0),v1',a=base,cause=2)
 traffic()
+
+# Positive overlap cases preserve the offsets still needed by later elements.
+# Use distinct offset values and inspect every destination element.
+overlap_base = base + 0x5020
+for sew, lmul, index_width, index_lmul, index_reg, count in [
+    (32, 'm1', 32, 'm1', 8, 4),  # Equal EEW and the same index/data register.
+    (16, 'm1', 32, 'm2', 8, 8),  # Narrow destination, low end of the index group.
+    (32, 'm2', 16, 'm1', 9, 8),  # Wide destination, high end holds the indices.
+]:
+    config(count,index_width,index_lmul)
+    op(f'vid.v v{index_reg}')
+    op(f'vsll.vi v{index_reg},v{index_reg},3')
+    config(count,sew,lmul)
+    offsets = list(range(0,8*count,8))
+    values = load(f'vloxei{index_width}.v v8,(a0),v{index_reg}',overlap_base,
+                  count,sew//8,offsets=offsets)[0]
+    elements(8,values,sew)
+    traffic()
+
+# An indexed store may read the same register for both roles at equal EEW.
+# The segment variant also reads the neighboring data field.
+config(4,32)
+op('vid.v v8')
+op('vsll.vi v8,v8,3')
+op('vmv.v.i v9,11')
+for mnemonic, fields, target in [('vsoxei32.v',1,base+0xb100),
+                                 ('vsoxseg2ei32.v',2,base+0xb180)]:
+    op(f'{mnemonic} v8,(a0),v8',a=target)
+    for offset in range(0,32,8):
+        write_ref(target+offset,offset,4)
+        if fields==2:
+            write_ref(target+offset+4,11,4)
+    accesses += 4*4*fields
+    verify(target-1,34)
+    traffic()
+
+# The smallest supported index group is legal with a supported vtype.
+config(2,8,'mf8')
+op('vid.v v9')
+op('vsll.vi v9,v9,3')
+config(2,32,'mf2')
+values=load('vloxei8.v v8,(a0),v9',overlap_base,2,4,offsets=[0,8])[0]
+elements(8,values,32)
+traffic()
+
+# These reserved groups must fail before any memory traffic.
+for sew, lmul, mnemonic in [
+    (16, 'm1', 'vloxei32.v v9,(a0),v8'),  # Narrow overlap at the high end.
+    (32, 'm2', 'vloxei16.v v8,(a0),v8'),  # Wide overlap at the low end.
+    (32, 'm1', 'vloxei16.v v8,(a0),v8'),  # Wide overlap with fractional source EMUL.
+    (32, 'm1', 'vsoxei16.v v8,(a0),v8'),  # The same source read at two widths.
+    (32, 'm1', 'vloxseg2ei32.v v8,(a0),v9'),
+    (32, 'm1', 'vsoxseg2ei16.v v8,(a0),v9'),  # Width conflict in the second field.
+    (32, 'm1', 'vle32.v v0,(a0),v0.t'),  # Mask overlaps destination.
+    (32, 'm4', 'vlseg3e32.v v8,(a0)'),  # NFIELDS times EMUL exceeds eight.
+    (32, 'm1', 'vlseg2e32.v v31,(a0)'),  # Segment runs beyond v31.
+    (32, 'm2', 'vle32.v v9,(a0)'),  # Unaligned data register group.
+    (8, 'm2', 'vle64.v v8,(a0)'),  # Data EMUL above eight.
+    (8, 'm2', 'vloxei64.v v8,(a0),v16'),  # Index EMUL above eight.
+]:
+    config(1,sew,lmul)
+    op(mnemonic,a=overlap_base,cause=2)
+    traffic()
+
 # Masked loads/stores must not check addresses or touch masked-off elements.
 config(16,8);op('vid.v v1');op('vmsltu.vi v0,v1,5');op('vmv.v.i v8,-1')
 address=base+0xffffb
@@ -390,6 +454,7 @@ with Simulator() as sim:
     model=sim.build('rva23_vector_memory_engine','rv_vector_memory_engine_tb',files)
     model['run']=sim.simulate(model,[f'+vectors={vectors.relative_to(ROOT).as_posix()}']);model['passed']=True
     dump(folder/'report.json',{'passed':True,'scope':'Vector memory owner Bare+Sv39: unit/stride/index/segments/masks/whole/FF/restart and second-page permissions/PBMT; native core integration has separate evidence',
-        'packets':len(program),'physical_byte_accesses':accesses,'coalescing_cases':coalescing_cases,'partial_segment_restarts':2,'model':model,'source_sha256':sha(source),
+        'packets':len(program),'physical_byte_accesses':accesses,'coalescing_cases':coalescing_cases,'partial_segment_restarts':2,
+        'memory_group_cases':{'legal_overlap':5,'legal_min_index_emul':1,'reserved':12},'model':model,'source_sha256':sha(source),
         'vectors_sha256':sha(vectors),'generator_sha256':sha(__file__)})
     print('PASS vector memory packets',len(program),'physical byte accesses',accesses,flush=True)

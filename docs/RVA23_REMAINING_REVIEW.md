@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-43개 미완료 검토 주제를 연결한다. 이는 결함 43개라는 뜻이 아니다.
+42개 미완료 검토 주제를 연결한다. 이는 결함 42개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -28,7 +28,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | hints | Zihintpause, Zihintntl, Zicbop | 0 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md), [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md), [RVA23_HINT_CLAUSE_REVIEW.md](RVA23_HINT_CLAUSE_REVIEW.md) |
 | cmo | Zic64b, Zicbom, Zicboz | 3 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md) |
 | scalar_timing | Zkt | 2 | [TIMING_CONTRACT.md](TIMING_CONTRACT.md) |
-| vector | V, Zvfhmin, Zvbb, Zvkt | 4 | [RVA23_VECTOR_CLAUSE_REVIEW.md](RVA23_VECTOR_CLAUSE_REVIEW.md), [TIMING_CONTRACT.md](TIMING_CONTRACT.md), [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
+| vector | V, Zvfhmin, Zvbb, Zvkt | 3 | [RVA23_VECTOR_CLAUSE_REVIEW.md](RVA23_VECTOR_CLAUSE_REVIEW.md), [TIMING_CONTRACT.md](TIMING_CONTRACT.md), [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | wrs | Zawrs | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | pointer_mask | Supm, Ssnpm | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | fencei | Zifencei | 0 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md), [RVA23_FENCEI_CLAUSE_REVIEW.md](RVA23_FENCEI_CLAUSE_REVIEW.md) |
@@ -156,9 +156,14 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 ## vector: V/Zvfhmin/Zvbb/Zvkt
 
 - [ ] `vector.1` — Complete the required integer/FP/reduction/mask/permutation instruction and reserved-encoding clause map.
-- [ ] `vector.2` — Review EEW/EMUL, overlap, segment partial completion and restart restrictions by memory family.
 - [ ] `vector.3` — Map vector CSR WARL and context transitions to the state clauses.
 - [ ] `vector.4` — Complete the timing source-path argument for the mandated Zvkt families.
+- [x] `vector.2` — Review EEW/EMUL, overlap, segment partial completion and restart restrictions by memory family.
+
+검토 결론: Mapped unit, strided, indexed, mask, fault-only-first and whole-register EEW/EMUL and restart rules. Current native tests check legal and reserved register groups, zero traffic on illegal encodings, and partial segment replay from field zero. Current indexed and guest traces agree with Sail at the directed fault and retry points.
+
+근거: [RVA23_VECTOR_CLAUSE_REVIEW.md](RVA23_VECTOR_CLAUSE_REVIEW.md)
+
 
 ## wrs: Wait on reservation
 
