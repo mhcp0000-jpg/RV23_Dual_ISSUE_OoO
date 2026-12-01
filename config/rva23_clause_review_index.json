@@ -476,10 +476,6 @@
           "topic": "Complete the required integer/FP/reduction/mask/permutation instruction and reserved-encoding clause map."
         },
         {
-          "id": "vector.3",
-          "topic": "Map vector CSR WARL and context transitions to the state clauses."
-        },
-        {
           "id": "vector.4",
           "topic": "Complete the timing source-path argument for the mandated Zvkt families."
         }
@@ -507,6 +503,29 @@
             "rtl/backend/rv_vector_register_file.sv",
             "rtl/backend/rv_vector_config.sv",
             "rtl/backend/rv23_hypervisor_memory_head.sv"
+          ]
+        },
+        {
+          "id": "vector.3",
+          "topic": "Map vector CSR WARL and context transitions to the state clauses.",
+          "disposition": "Mapped CSR read-only and WARL fields, aliases, vset and restart updates, and host/guest VS and SD. Verified 941 configurations and transitions, a 690-probe five-mode permission matrix, and M/VS save and restore of complete register payloads with distinct CSR values.",
+          "review_document": "docs/RVA23_VECTOR_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_vector_config_contract.py",
+            "run_vector_permission_matrix.py",
+            "run_vector_context_switch.py"
+          ],
+          "reports": [
+            "out/rva23/vector_config_contract/report.json",
+            "out/rva23/vector_permission_matrix/report.json",
+            "out/rva23/vector_context_switch/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv_csr_file.sv",
+            "rtl/backend/rv_hypervisor_csrs.sv",
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv_vector_engine.sv",
+            "rtl/backend/rv_vector_config.sv"
           ]
         }
       ]

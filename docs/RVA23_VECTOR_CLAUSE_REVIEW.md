@@ -143,3 +143,33 @@ instruction과 원래 명령의 `tval`, 메모리 접근 수 불변을 확인한
 각 사례는 마스크·그룹 정렬·그룹 범위·서로 다른 EEW·세그먼트 필드
 중첩 중 하나를 구분한다. 이 범위는 `vector.2`의 메모리 형식 검토에
 해당한다.
+
+## 벡터 CSR과 M/VS 컨텍스트 복구
+
+| 상태 | RTL과 실행 근거 |
+| --- | --- |
+| `vtype`, `vl` | CSR 쓰기는 예외를 내며 `vset*`가 구성과 길이를 설정한다. 지원하지 않는 vtype은 vill을 세우고 VL을 0으로 만든다. Fault-only-first는 완료 위치에 맞춰 VL을 줄일 수 있다. 현재 구성 시험은 레지스터 입력 928개와 전환 13개를 실행했다. |
+| `vstart` | VLEN128/ELEN64의 엔진은 하위 7비트를 보존한다. 정상 완료와 `vset*`에서 0이 되며 재시작 가능한 메모리 예외는 원소 인덱스를 기록한다. 읽기 전용 CSR에 대한 불법 쓰기 뒤에는 이전 값 127을 확인했다. |
+| `vxrm`, `vxsat`, `vcsr` | `vcsr[2:1]`과 `vcsr[0]`은 각각 반올림 모드와 포화 플래그다. 각 별칭의 단독 쓰기는 다른 필드를 보존하며 상위 비트는 읽으면 0이다. 포화 결과는 sticky 플래그를 세운다. |
+| `vlenb` | 현재 VLEN128에서 16을 읽는 상수이고 CSR 쓰기는 예외를 낸다. |
+| Host/guest VS와 SD | CSR와 벡터 명령 동작은 host VS가 필요하며 가상 모드에서는 guest VS도 필요하다. 상태 변경은 host Dirty 및 가상 모드의 guest Dirty를 기록한다. 각 SD는 해당 상태 뱅크의 Dirty를 요약한다. |
+
+벡터 레지스터와 CSR 값은 소프트웨어가 저장하고 복구한다. 지향성 ELF는
+M과 VS에 서로 다른 데이터로 전체 벡터 레지스터를 채운 후 두 컨텍스트를
+번갈아 저장하고 복구한다. whole-register 전송 전에 `vstart`를 저장하고
+0으로 만든다. 복구할 때는 레지스터와 `vtype`·`vl`·`vcsr`를 설정한 뒤
+`vstart`를 마지막에 복원한다. 각 컨텍스트에서 원본 데이터와 레지스터
+512바이트를 전부 대조했다. 읽기 전용 CSR 세 건의 원본 명령과 `tval`,
+레지스터 writeback 억제, VS 트랩 두 건도 확인했다. 이 복구 시험에서
+Sail과 현재 RTL의 이벤트 1,235건이 일치했다.
+[V 1.0 벡터 상태 명세](https://docs.riscv.org/reference/isa/unpriv/v-st-ext)
+
+```text
+python scripts/run_vector_config_contract.py
+python scripts/run_vector_permission_matrix.py
+python scripts/run_vector_permission_matrix.py --check
+python scripts/run_vector_context_switch.py
+```
+
+이 근거는 `vector.3`의 CSR 및 컨텍스트 전환 검토를 닫는다. 새 전환
+시험은 Bare M/VS에서 단일 hart로 실행했다.
