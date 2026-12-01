@@ -191,10 +191,27 @@
         {
           "id": "bitmanip.1",
           "topic": "Map defined/reserved RV64 bitmanip encodings in the enabled target configuration."
-        },
+        }
+      ],
+      "resolved_items": [
         {
           "id": "bitmanip.2",
-          "topic": "Review the two-source syntactic dependency path for Zicond separately from value and timing tests."
+          "topic": "Review the two-source syntactic dependency path for Zicond separately from value and timing tests.",
+          "disposition": "Both Zicond forms carry both renamed integer input tags through the normal issue-ready and writeback path. Four current RV64 H/V cases wait for the delayed operand even when the result is zero, and an independent-source control triggers the early-issue rejection.",
+          "review_document": "docs/RVA23_BITMANIP_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_zicond_dependency_contract.py"
+          ],
+          "reports": [
+            "out/rva23/zicond_dependencies/report.json"
+          ],
+          "source_paths": [
+            "rtl/rv_ooo_pkg.sv",
+            "rtl/backend/rv_decode2.sv",
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv_issue_queue.sv",
+            "rtl/backend/rv_int_alu.sv"
+          ]
         }
       ]
     },

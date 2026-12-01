@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-44개 미완료 검토 주제를 연결한다. 이는 결함 44개라는 뜻이 아니다.
+43개 미완료 검토 주제를 연결한다. 이는 결함 43개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -20,7 +20,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | muldiv | M | 0 | [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md) |
 | atomics | A, Za64rs, Ziccrse, Ziccamoa | 2 | [RVA23_ATOMIC_CLAUSE_REVIEW.md](RVA23_ATOMIC_CLAUSE_REVIEW.md) |
 | scalar_fp | F, D, Zfhmin, Zfa | 3 | [RVA23_FP_CLAUSE_REVIEW.md](RVA23_FP_CLAUSE_REVIEW.md) |
-| bitmanip | B, Zicond | 2 | [RVA23_BITMANIP_CLAUSE_REVIEW.md](RVA23_BITMANIP_CLAUSE_REVIEW.md) |
+| bitmanip | B, Zicond | 1 | [RVA23_BITMANIP_CLAUSE_REVIEW.md](RVA23_BITMANIP_CLAUSE_REVIEW.md) |
 | compressed | C, Zimop, Zcmop, Zcb | 2 | [RVA23_C_CLAUSE_REVIEW.md](RVA23_C_CLAUSE_REVIEW.md), [RVA23_ZCB_CLAUSE_REVIEW.md](RVA23_ZCB_CLAUSE_REVIEW.md), [RVA23_MOP_CLAUSE_REVIEW.md](RVA23_MOP_CLAUSE_REVIEW.md) |
 | csr_counters | Zicsr, Zicntr, Zihpm | 2 | [RVA23_ZICSR_CLAUSE_REVIEW.md](RVA23_ZICSR_CLAUSE_REVIEW.md), [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | ifetch | Ziccif | 0 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
@@ -86,7 +86,12 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 ## bitmanip: B/Zicond
 
 - [ ] `bitmanip.1` — Map defined/reserved RV64 bitmanip encodings in the enabled target configuration.
-- [ ] `bitmanip.2` — Review the two-source syntactic dependency path for Zicond separately from value and timing tests.
+- [x] `bitmanip.2` — Review the two-source syntactic dependency path for Zicond separately from value and timing tests.
+
+검토 결론: Both Zicond forms carry both renamed integer input tags through the normal issue-ready and writeback path. Four current RV64 H/V cases wait for the delayed operand even when the result is zero, and an independent-source control triggers the early-issue rejection.
+
+근거: [RVA23_BITMANIP_CLAUSE_REVIEW.md](RVA23_BITMANIP_CLAUSE_REVIEW.md)
+
 
 ## compressed: C/Zcb/MOP
 

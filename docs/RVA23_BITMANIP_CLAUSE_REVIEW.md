@@ -42,4 +42,30 @@ python scripts/audit_rva23_requirements.py --with-integration-evidence --linux-v
 `out/rva23/rv64b_contract_audit.json`은 현재 model/RTL·ELF·reference·trace·로그와
 oracle/helper 해시를 연결한다. 이번 표 추가가 새로운 RTL 실행을 뜻하지 않는다.
 모든 입력·register alias·reserved encoding·privilege·flush/stall 조합과
-RVWMO syntactic dependency의 보편적 관찰 증명은 이 유한 근거 밖이다.
+RVWMO에 관한 시스템 전체 순서 검토는 `base.2`에서 추적한다.
+
+## Zicond의 두 입력 의존성
+
+[Zicond 명세](https://docs.riscv.org/reference/isa/unpriv/zicond.html)는
+두 형식 모두 `rs1`과 `rs2`에서 `rd`로 구문 의존성을 전달하도록 정의한다.
+출력이 0으로 결정되는 입력에서도 같은 규칙을 적용한다.
+
+`decode_bitmanip`은 두 OP 형식 모두 `uses_rs2`를 보존한다.
+`rv_decode2`에서 두 소스가 integer source로 표시되고, 백엔드는 rename된
+두 태그와 각각의 ready 상태를 issue queue에 넣는다. 일반 integer 후보는
+사용 중인 모든 소스가 준비된 경우에만 발행할 수 있다. 이 확인 뒤
+`rv_int_alu`가 조건에 따라 0 또는 첫 피연산자를 선택하고, 같은 목적지
+태그를 사용하는 일반 정수 writeback으로 의존 명령을 깨운다. 값 선택을
+기준으로 한 별도 wakeup 경로는 없다.
+
+현재 RV64 H/V SoC에서는 `divu`의 결과를 `czero.eqz`와 `czero.nez`의
+첫째 또는 둘째 입력에 각각 연결했다. 두 입력의 의존성을 한 번씩 늦춘
+네 경우 모두 `divu`는 171, 뒤의 독립 명령은 172, 조건부 명령은
+237 사이클에 발행됐다. `rs1`을 기다린 두 경우와 `nez`의 늦은 `rs2`
+경우는 결과가 0이었고, `eqz`의 늦은 `rs2` 경우는 `rs1`을 반환했다.
+분기 검증 및 retire 결과를 모두 대조했다. 늦은 의존성을 제거한 대조군은
+조건부 명령이 171 사이클에 발행돼 의존성 시간 검사를 통과하지 못했다.
+
+`python scripts/run_rv64_ooo_integration.py`로 기준 fixture와 관측 모델을
+생성한 후 `python scripts/run_zicond_dependency_contract.py`를 실행한다.
+이 근거는 `bitmanip.2`의 두 소스 경로 검토를 닫는다.
