@@ -151,7 +151,7 @@ IPC **0.304299**이며 10회도 위 표와 같이 완료했다.
 | FP CSR alias | FCSR/FRM/FFLAGS와 여섯 CSR 명령의 1,664개 사례, 이전 값·alias 결과 6,656개 검사 및 Sail/RTL 이벤트 24,109건 일치. [FP 절별 검토](docs/RVA23_FP_CLAUSE_REVIEW.md)에 산술·boxing·상태·권한 근거도 연결 |
 | 벡터 FS/VS 권한 | 다섯 모드·host/guest FS/VS의 690개 대표 사례, 허용 234/거부 456건 및 Sail/RTL 이벤트 62,815건 일치. [V 상태 검토](docs/RVA23_VECTOR_CLAUSE_REVIEW.md)에 precise trap·데이터 보존·Dirty 범위 정리 |
 | B/Zicond 조항 검토 | Zba 8·Zbb 24·Zbs 8·Zicond 2형식의 구현과 기존 독립 값 검사를 연결. [B/Zicond 검토표](docs/RVA23_BITMANIP_CLAUSE_REVIEW.md)에 word/unsigned-word 및 timing 검증 범위 구분 |
-| 남은 규격 검토 | 59개 요구사항을 22개 그룹·39개 열린 검토 주제와 연결. [작업 목록](docs/RVA23_REMAINING_REVIEW.md)은 결함 개수나 전체 검증 완료 판정이 아니며 누락·중복·문서 연결을 필수 감사에서 확인 |
+| 남은 규격 검토 | 59개 요구사항을 22개 그룹·38개 열린 검토 주제와 연결. [작업 목록](docs/RVA23_REMAINING_REVIEW.md)은 결함 개수나 전체 검증 완료 판정이 아니며 누락·중복·문서 연결을 필수 감사에서 확인 |
 | FENCE.I 코드 동기화 | 148개 자기수정 코드 사례·74개 ignored-field 조합, 같은 ELF의 Sail/RTL 이벤트 2,968건 일치. [검토 결론](docs/RVA23_FENCEI_CLAUSE_REVIEW.md)에 store drain·refill kill·frontend epoch 연결 설명 |
 | M 인코딩·소유권 | x0 목적지 65건·예약 형식 예외 36건, 같은 ELF의 Sail/RTL 이벤트 3,910건 일치. XLEN64 component의 active/held flush 20개·재사용 12회 확인. [I/M 검토](docs/RVA23_INTEGER_CLAUSE_REVIEW.md) |
 | 기본 동기 예외 | 다섯 모드·네 위임 설정의 100개 사례에서 ECALL/EBREAK/C.EBREAK/illegal16·32, EPC/tval·복귀·instret 비증가를 확인. 같은 ELF의 Sail/RTL 이벤트 8,083건 일치. [검토 결론](docs/RVA23_INTEGER_CLAUSE_REVIEW.md) |

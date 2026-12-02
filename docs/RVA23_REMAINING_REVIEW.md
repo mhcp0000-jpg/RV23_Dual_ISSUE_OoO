@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-39개 미완료 검토 주제를 연결한다. 이는 결함 39개라는 뜻이 아니다.
+38개 미완료 검토 주제를 연결한다. 이는 결함 38개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -26,7 +26,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | ifetch | Ziccif | 0 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | misaligned | Zicclsm | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md), [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md), [RVA23_FP_CLAUSE_REVIEW.md](RVA23_FP_CLAUSE_REVIEW.md) |
 | hints | Zihintpause, Zihintntl, Zicbop | 0 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md), [RVA23_INTEGER_CLAUSE_REVIEW.md](RVA23_INTEGER_CLAUSE_REVIEW.md), [RVA23_HINT_CLAUSE_REVIEW.md](RVA23_HINT_CLAUSE_REVIEW.md) |
-| cmo | Zic64b, Zicbom, Zicboz | 1 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md) |
+| cmo | Zic64b, Zicbom, Zicboz | 0 | [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md) |
 | scalar_timing | Zkt | 2 | [TIMING_CONTRACT.md](TIMING_CONTRACT.md) |
 | vector | V, Zvfhmin, Zvbb, Zvkt | 2 | [RVA23_VECTOR_CLAUSE_REVIEW.md](RVA23_VECTOR_CLAUSE_REVIEW.md), [TIMING_CONTRACT.md](TIMING_CONTRACT.md), [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | wrs | Zawrs | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
@@ -144,7 +144,8 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 
 ## cmo: Cache block operations
 
-- [ ] `cmo.3` — Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses.
+이 작업 목록에 남은 검토 주제 없음. 연결 문서의 실제 근거와 한계를 확인한다.
+
 - [x] `cmo.1` — Review management operation authority over all coherent cache copies.
 
 검토 결론: The single-hart SoC drains preceding write-through traffic for CLEAN and invalidates both coherent L1 copies for INVAL and FLUSH. On the current SoC, an executable SRAM line populated through both interfaces refills on both after INVAL and FLUSH, with CLEAN and NOP controls retaining both.
@@ -154,6 +155,12 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 - [x] `cmo.2` — Map translation/PMP/PMA and permission-fault priority for each CBO.
 
 검토 결론: Mapped envcfg gates before translation, management read versus ZERO write and D checks, then block-wide PMP and PMA. Current SoC tests check 20 faults for all four CBOs across those paths, 255 privilege-gate cases, and tagged guest address fault metadata.
+
+근거: [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md)
+
+- [x] `cmo.3` — Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses.
+
+검토 결론: Mapped the serializing ROB barrier, older LSU completion, I/D invalidation handshake and accepted SRAM snoops. Eight CBO.ZERO AW/snoop/B sequences and an intervening debug write precede retirement and following reads. Current Svpbmt alias transactions also verify FLUSH and reaccess ordering.
 
 근거: [RVA23_CMO_CLAUSE_REVIEW.md](RVA23_CMO_CLAUSE_REVIEW.md)
 

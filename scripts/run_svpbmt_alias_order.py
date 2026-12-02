@@ -108,32 +108,32 @@ def verify_traces(sail_trace, rtl_trace):
 def verify_bus(log):
     reads = [[] for _ in CASES]
     zero_stride_reads = []
-    pattern = r'^BUSDBG .* AR=1/1 .*?addr=([\da-f]+) len=([\da-f]+) .*?cache=([\da-f]+) '
-    for address_text, length, cache in re.findall(pattern, log, re.M):
-        address = int(address_text, 16)
+    pattern = (r'^BUSDBG .* AR=1/1 .*?addr=([\da-f]+) len=([\da-f]+) '
+               r'size=([\da-f]+) burst=([\da-f]+) .*?cache=([\da-f]+) ')
+    for row in re.findall(pattern, log, re.M):
+        address, length, size, burst, cache = map(lambda field: int(field, 16), row)
+        request = (address, length, size, burst, cache)
         if PA <= address < PA + 64 * len(CASES):
-            assert int(length, 16) == 0
-            reads[(address - PA) // 64].append((address, int(cache, 16)))
+            reads[(address - PA) // 64].append(request)
         elif address in (ZERO_STRIDE_LOAD, ZERO_STRIDE_STORE):
-            zero_stride_reads.append((address, int(length, 16), int(cache, 16)))
-    cache_line_refills = uncached_reads = pma_vector_reads = 0
+            zero_stride_reads.append(request)
+    cache_line_refills = uncached_reads = cached_vector_refills = 0
     for index, (source, target, vector_store) in enumerate(CASES):
         line = PA + 64 * index
-        line_fill = [(line + offset, 3) for offset in range(0, 64, 8)]
-        expected = line_fill.copy() if source == 0 else [(line, 0)]
-        if target == 0 and vector_store:
-            expected += line_fill
-        else:
-            # The vector memory head issues element reads on its own AXI path.
-            attribute = 3 if target == 0 else 0
-            expected += [(line, attribute), (line + 8, attribute)]
+        # A cache fill presents one eight-beat AXI burst. Device aliases
+        # stay uncached and issue a single-beat transfer for each access.
+        line_fill = (line, 7, 3, 1, 3)
+        word0, word1 = (line, 0, 3, 1, 0), (line + 8, 0, 3, 1, 0)
+        expected = [line_fill if source == 0 else word0]
+        expected += [line_fill] if target == 0 else [word0, word1]
         if source == 0:
-            expected += line_fill
+            expected.append(line_fill)
         assert reads[index] == expected, (index, reads[index], expected)
-        cache_line_refills += sum(cache == 3 for _, cache in reads[index]) // 8
-        uncached_reads += sum(cache == 0 for _, cache in reads[index])
-        pma_vector_reads += 2 if target == 0 and not vector_store else 0
-    assert zero_stride_reads == [(ZERO_STRIDE_LOAD, 0, 0)] * 4 + [(ZERO_STRIDE_STORE, 0, 0)]
+        cache_line_refills += sum(length == 7 for _, length, _, _, _ in reads[index])
+        uncached_reads += sum(cache == 0 for _, _, _, _, cache in reads[index])
+        cached_vector_refills += target == 0 and not vector_store
+    assert zero_stride_reads == [(ZERO_STRIDE_LOAD, 0, 3, 1, 0)] * 4 + [
+        (ZERO_STRIDE_STORE, 0, 3, 1, 0)]
     zero_stride_writes = []
     for address_text in re.findall(r'^BUSDBG .* AW=1/1 addr=([\da-f]+)$', log, re.M):
         address = int(address_text, 16)
@@ -143,7 +143,7 @@ def verify_bus(log):
     assert zero_stride_writes == [ZERO_STRIDE_LOAD, ZERO_STRIDE_STORE] + [ZERO_STRIDE_STORE] * 2
     assert 'PASS rv32_program_tb' in log
     return dict(cache_line_refills=cache_line_refills, uncached_reads=uncached_reads,
-                pma_vector_reads=pma_vector_reads, zero_stride_vector_reads=4,
+                cached_vector_refills=cached_vector_refills, zero_stride_vector_reads=4,
                 zero_stride_masked_vector_writes=2)
 
 

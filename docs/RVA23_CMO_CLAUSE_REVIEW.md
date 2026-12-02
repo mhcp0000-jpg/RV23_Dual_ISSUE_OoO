@@ -113,3 +113,44 @@ python scripts/run_cbo_sv39_integration.py
 python scripts/run_cbo_permission_matrix.py
 python scripts/run_guest_pointer_mask_faults.py
 ```
+
+## CBO와 후속 메모리 접근의 순서
+
+CMO 관리 연산은 RVWMO의 보존 프로그램 순서에서 store처럼 취급되며,
+같은 주소를 읽는 후속 load도 관리 연산 뒤에 와야 한다. ZERO에서
+발생한 쓰기에는 store 순서가 적용된다. 현재 백엔드는 CBO를
+serializing 명령으로 디코드한다. CBO는 이전 LSU 트래픽을 비운 뒤
+ROB head에서 시작하며, CBO가 retire되기 전에 뒤쪽 메모리 명령을
+dispatch하지 않는다. 관리 명령은 I/D 캐시와 브리지의 무효화 수락을
+기다린다.
+[CMO 1.0 순서 규칙](https://docs.riscv.org/reference/isa/unpriv/cmo.html)
+
+ZERO는 64바이트를 8개의 AXI 단일-beat 쓰기로 기록한다. 각 B 응답을
+받은 뒤에만 다음 주소로 넘어가고, 마지막 응답까지 받은 뒤 완료한다.
+SRAM에서 수락한 쓰기는 그 사이클의 주소와 유효 바이트를 snoop로
+내보낸다. D-Cache는 이미 있는 라인의 바이트를 갱신하고, I-Cache는
+해당 라인을 무효화한다. 진행 중인 리필이 겹치면 유효 라인 설치를
+차단한다. 이 순서에서 같은 물리 블록에 외부 쓰기가 들어올 수 있다.
+
+Svpbmt 별칭 시험 12건은 PMA·NC·IO 매핑으로 동일 SRAM에 스칼라와
+벡터가 접근하는 경우를 대조한다. CBO.FLUSH 12건과 바깥쪽 FENCE 뒤의
+값이 Sail과 RTL에서 일치했다. 버스에서는 공유 D-Cache의 64비트
+8-beat 리필 12건 및 단일-beat NC/IO 읽기 24건을 확인했다. 별도 IO
+시험에서는 활성 원소의 zero-stride 읽기 4건과 masked 쓰기 2건이
+각각 관찰됐다.
+
+```text
+python scripts/run_fence_order.py
+python scripts/run_fence_order.py --check
+python scripts/run_svpbmt_alias_order.py
+```
+
+현재 래퍼의 순서 시험은 각 ZERO 워드의 AW 주소, SRAM write snoop와
+B 응답을 연결한다. 다음 AW는 이전 B 응답을 받은 후에 관찰됐다.
+시험 사이클 904에서 첫 워드에 디버그 쓰기가 들어왔고,
+마지막 B 응답은 938, ZERO retire는 943,
+후속 FENCE retire는 949였다. 이어서 벡터는 디버그가
+쓴 첫 워드와 나머지 일곱 개의 0을 읽었고 스칼라 재읽기와 양쪽
+guard 검사도 통과했다. 마지막 B를 누락하거나 retire 사이클로
+이동한 대조군은 검사에서 거부됐다. 이 근거로 단일 hart 공유 SRAM의
+`cmo.3` 경로를 닫았다.

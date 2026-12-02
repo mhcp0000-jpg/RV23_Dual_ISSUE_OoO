@@ -415,16 +415,11 @@
         "Zicbom",
         "Zicboz"
       ],
-      "review_status": "partial",
+      "review_status": "reviewed",
       "reviews": [
         "docs/RVA23_CMO_CLAUSE_REVIEW.md"
       ],
-      "open_items": [
-        {
-          "id": "cmo.3",
-          "topic": "Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses."
-        }
-      ],
+      "open_items": [],
       "resolved_items": [
         {
           "id": "cmo.1",
@@ -465,6 +460,30 @@
             "rtl/backend/rv_pmp.sv",
             "rtl/soc/rv23_pkg.sv",
             "rtl/soc/rv23_pointer_mask.sv"
+          ]
+        },
+        {
+          "id": "cmo.3",
+          "topic": "Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses.",
+          "disposition": "Mapped the serializing ROB barrier, older LSU completion, I/D invalidation handshake and accepted SRAM snoops. Eight CBO.ZERO AW/snoop/B sequences and an intervening debug write precede retirement and following reads. Current Svpbmt alias transactions also verify FLUSH and reaccess ordering.",
+          "review_document": "docs/RVA23_CMO_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_fence_order.py",
+            "run_cbo_cache_copies.py",
+            "run_svpbmt_alias_order.py"
+          ],
+          "reports": [
+            "out/rva23/fence_order/report.json",
+            "out/rva23/cbo_cache_copies/report.json",
+            "out/rva23/svpbmt_alias_order/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv_decode2.sv",
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv23_cbo_head.sv",
+            "rtl/soc/rv23_core.sv",
+            "rtl/soc/rv23_sram.sv",
+            "rtl/soc/rv23_cache.sv"
           ]
         }
       ]

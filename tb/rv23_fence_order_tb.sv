@@ -18,6 +18,9 @@ module rv23_fence_order_tb;
   bit atomic_pending;
   logic [31:0] pending_addr[64];
   int unsigned zero_writes = 0;
+  bit zero_pending;
+  logic [31:0] zero_pending_address;
+  logic [3:0] zero_pending_id;
 
   initial begin
     wait (zero_writes == 1);
@@ -25,8 +28,24 @@ module rv23_fence_order_tb;
   end
 
   `define BACKEND core.u_dut.u_cached_core.u_core.u_backend
+  `define CBO_AXI core.u_dut.u_cached_core.cbo_axi
   always @(posedge core.clk) if (core.rst_n && core.load_done) begin
     cycle++;
+    if (`CBO_AXI.aw_valid && `CBO_AXI.aw_ready &&
+        `CBO_AXI.aw_addr[31:6] == ZERO_BLOCK[31:6]) begin
+      if (zero_pending || `CBO_AXI.aw_len != 0 || `CBO_AXI.aw_size != 3)
+        $fatal(1, "Unexpected CBO.ZERO AW shape or outstanding owner");
+      zero_pending = 1;
+      zero_pending_address = `CBO_AXI.aw_addr;
+      zero_pending_id = `CBO_AXI.aw_id;
+      $display("FENCE_ORDER %0d zero_aw %08h", cycle, zero_pending_address);
+    end
+    if (zero_pending && `CBO_AXI.b_valid && `CBO_AXI.b_ready) begin
+      if (`CBO_AXI.b_id != zero_pending_id || `CBO_AXI.b_resp != 0)
+        $fatal(1, "Unsuccessful or unowned CBO.ZERO AXI B");
+      $display("FENCE_ORDER %0d zero_b %08h", cycle, zero_pending_address);
+      zero_pending = 0;
+    end
     if (core.u_dut.sram_write_snoop &&
         core.u_dut.sram_write_snoop_addr[31:6] == ZERO_BLOCK[31:6]) begin
       if (core.u_dut.sram_write_snoop_data == 0) begin
@@ -94,5 +113,6 @@ module rv23_fence_order_tb;
       end
     end
   end
+  `undef CBO_AXI
   `undef BACKEND
 endmodule

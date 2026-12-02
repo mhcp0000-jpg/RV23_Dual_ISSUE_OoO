@@ -106,13 +106,20 @@ def verify(log):
         atomics.append(dict(instruction=f'{word:08x}', write_response=response, atomic_request=memory_request,
                             atomic_response=memory_response, atomic_retire=retire, read_request=request))
     zero_events = observed[len(expected):]
+    zero_requests = [(cycle, value) for cycle, event, value in zero_events if event == 'zero_aw']
     zero_beats = [(cycle, value) for cycle, event, value in zero_events if event == 'zero_beat']
+    zero_responses = [(cycle, value) for cycle, event, value in zero_events if event == 'zero_b']
     debug_writes = [(cycle, value) for cycle, event, value in zero_events if event == 'debug_write']
     vector_reads = [(cycle, value) for cycle, event, value in zero_events if event == 'vector_read']
     control = [(cycle, event, value) for cycle, event, value in zero_events
-               if event not in ('zero_beat', 'debug_write', 'vector_read')]
+               if event not in ('zero_aw', 'zero_beat', 'zero_b', 'debug_write', 'vector_read')]
     block_words = list(range(ZERO_BLOCK, ZERO_BLOCK + 64, 8))
-    assert [value for _, value in zero_beats] == block_words, zero_events
+    for per_word in (zero_requests, zero_beats, zero_responses):
+        assert [value for _, value in per_word] == block_words, zero_events
+    for request, store, response in zip(zero_requests, zero_beats, zero_responses, strict=True):
+        assert request[0] <= store[0] < response[0], (request, store, response)
+    for response, next_request in zip(zero_responses[:-1], zero_requests[1:], strict=True):
+        assert response[0] < next_request[0], (response, next_request)
     assert [value for _, value in vector_reads] == block_words, zero_events
     assert len(debug_writes) == 1 and debug_writes[0][1] == ZERO_BLOCK, zero_events
     assert [(event, value) for _, event, value in control] == [
@@ -120,10 +127,12 @@ def verify(log):
     first, last = zero_beats[0][0], zero_beats[-1][0]
     debug_cycle = debug_writes[0][0]
     zero_retire, fence_retire, vector_retire = [cycle for cycle, _, _ in control]
-    assert first < debug_cycle < last < zero_retire < fence_retire <= vector_reads[0][0], zero_events
+    last_response = zero_responses[-1][0]
+    assert first < debug_cycle < last < last_response < zero_retire < fence_retire <= vector_reads[0][0], zero_events
     assert vector_reads[-1][0] < vector_retire, zero_events
     return dict(fences=coverage, atomics=atomics,
-                block_zero=dict(zero_writes=len(zero_beats), vector_reads=len(vector_reads),
+                block_zero=dict(zero_writes=len(zero_beats), axi_b_responses=len(zero_responses),
+                                vector_reads=len(vector_reads), last_response_cycle=last_response,
                                 first_cycle=first, last_cycle=last, debug_cycle=debug_cycle,
                                 zero_retire=zero_retire, fence_retire=fence_retire,
                                 vector_retire=vector_retire))
@@ -139,7 +148,19 @@ def check(record, inputs):
     assert sha(ROOT / model['binary']) == model['binary_sha256']
     for run in (model['compile'], model['build'], record['compile'], record['run']):
         assert run['passed'] and run['exit_code'] == 0 and sha(ROOT / run['log']) == run['log_sha256']
-    assert record['coverage'] == verify((ROOT / record['run']['log']).read_text(encoding='utf-8'))
+    log = (ROOT / record['run']['log']).read_text(encoding='utf-8')
+    assert record['coverage'] == verify(log)
+    # Removing the final response or moving it to retirement must fail the audit.
+    response = record['coverage']['block_zero']['last_response_cycle']
+    removed = f'FENCE_ORDER {response} zero_b {ZERO_BLOCK + 56:08x}'
+    assert log.count(removed) == 1
+    retire = record['coverage']['block_zero']['zero_retire']
+    for replacement in ('', f'FENCE_ORDER {retire} zero_b {ZERO_BLOCK + 56:08x}'):
+        try:
+            verify(log.replace(removed, replacement))
+        except AssertionError:
+            continue
+        raise AssertionError('Incorrect final CBO.ZERO response timing accepted')
 
 
 def main():
