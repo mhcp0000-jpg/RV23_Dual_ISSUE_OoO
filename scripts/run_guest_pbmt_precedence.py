@@ -90,7 +90,7 @@ def main():
     model = json.loads((ROOT / 'out/rva23/hypervisor_integration/model.json').read_text(encoding='utf-8'))
     previous = json.loads((ROOT / CONTROL / 'prefixed_model.json').read_text(encoding='utf-8'))
     previous_rtl = ROOT / CONTROL / 'rv23_mmu.sv'
-    assert previous['params'] == model['params'] and previous['inputs'].keys() == model['inputs'].keys()
+    assert previous['params'] == model['params']
     assert sha(previous_rtl) == previous['inputs'][MMU_PATH]
     runtime = source_inputs([BASE, 'tb/fixtures/bootrom/bootrom_host_jump64.hex',
                              'sw/benchmarks/coremark/rv32_tim.ld'])
@@ -99,7 +99,8 @@ def main():
         assert sha(ROOT / path) == digest, path
     old_trace = ROOT / CONTROL / 'native_commit.csv'
     with Simulator() as sim:
-        changed = {p for p in model['inputs'] if previous['inputs'][p] != model['inputs'][p]}
+        changed = {p for p in model['inputs'].keys() | previous['inputs'].keys()
+                   if previous['inputs'].get(p) != model['inputs'].get(p)}
         if changed == {MMU_PATH}:
             previous_binary = ROOT / CONTROL / 'Vrv32_program_tb.exe'
         else:

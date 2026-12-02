@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-38개 미완료 검토 주제를 연결한다. 이는 결함 38개라는 뜻이 아니다.
+36개 미완료 검토 주제를 연결한다. 이는 결함 36개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -34,7 +34,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | fencei | Zifencei | 0 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md), [RVA23_FENCEI_CLAUSE_REVIEW.md](RVA23_FENCEI_CLAUSE_REVIEW.md) |
 | supervisor | Ss1p13, Svbare, Sv39, Svade, Ssccptr | 3 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | supervisor_profile | Sstvecd, Sstvala, Sscounterenw, Ssu64xl | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
-| page_extensions | Svpbmt, Svinval, Svnapot | 3 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
+| page_extensions | Svpbmt, Svinval, Svnapot | 1 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | timer | Sstc | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | hpm | Sscofpmf | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | hypervisor | Sha, H, Ssstateen, Shcounterenw, Shvstvala, Shtvala, Shvstvecd, Shvsatpa, Shgatpa | 5 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
@@ -227,9 +227,19 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 
 ## page_extensions: PBMT/NAPOT/invalidation
 
-- [ ] `page_extensions.1` — Review PBMT attribute composition and ordering for host and two-stage guest accesses.
-- [ ] `page_extensions.2` — Map NAPOT legal/reserved leaf encodings and implicit read restrictions.
 - [ ] `page_extensions.3` — Review Svinval permission, address/ASID scope and ordering of the conservative invalidation implementation.
+- [x] `page_extensions.1` — Review PBMT attribute composition and ordering for host and two-stage guest accesses.
+
+검토 결론: Mapped host PMA override, VS/G composition and implicit PTE attributes. The current RTL passes nine final and three implicit memory-type checks, reserved and disabled cases, a native HLV.D old-model control, and the twelve host Svpbmt ordering scenarios.
+
+근거: [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md)
+
+- [x] `page_extensions.2` — Map NAPOT legal/reserved leaf encodings and implicit read restrictions.
+
+검토 결론: Mapped Sv39 and Sv39x4 NAPOT leaf legality and page-bit composition. Current Sail comparisons cover 250 native load/store probes and reserved encodings. The MMU component also verifies successful implicit VS PTE reads and five precise G-stage faults for NAPOT permission and encoding restrictions.
+
+근거: [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md)
+
 
 ## timer: Sstc
 

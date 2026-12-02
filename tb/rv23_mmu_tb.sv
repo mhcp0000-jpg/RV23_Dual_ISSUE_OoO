@@ -9,12 +9,13 @@ module rv23_mmu_tb;
   logic [31:0] pa;
   logic fault,implicit_access;
   logic [5:0] cause;
-  logic mem_valid,mem_ready,mem_rsp_valid=0,mem_rsp_ready,mem_error=0;
+  logic mem_valid,mem_device,mem_ready,mem_rsp_valid=0,mem_rsp_ready,mem_error=0;
   logic [55:0] mem_address;
   logic [63:0] mem_data=0;
   logic [63:0] table_mem[0:8191];
   int cycle=0,reads=0,checks=0,before_reads;
   logic inject_error=0;
+  int implicit_root_reads=0, device_root_reads=0;
   rv23_mmu dut (
     .clk_i(clk),.rst_ni(rst),.req_valid_i(req_valid),.req_ready_o(req_ready),
     .req_address_i(address),.req_access_i(access_kind),.req_privilege_i(privilege),
@@ -23,7 +24,7 @@ module rv23_mmu_tb;
     .rsp_valid_o(rsp_valid),.rsp_ready_i(rsp_ready),.rsp_address_o(pa),.rsp_pbmt_o(pbmt),
     .rsp_fault_o(fault),.rsp_cause_o(cause),.rsp_tval_o(tval),.rsp_guest_address_o(gpa),
     .rsp_implicit_guest_access_o(implicit_access),.mem_valid_o(mem_valid),.mem_ready_i(mem_ready),
-    .mem_address_o(mem_address),.mem_response_valid_i(mem_rsp_valid),.mem_response_ready_o(mem_rsp_ready),
+    .mem_address_o(mem_address),.mem_device_o(mem_device),.mem_response_valid_i(mem_rsp_valid),.mem_response_ready_o(mem_rsp_ready),
     .mem_response_data_i(mem_data),.mem_response_error_i(mem_error));
   assign mem_ready=rst && !mem_rsp_valid && cycle%4!=0;
   always @(posedge clk) begin
@@ -33,6 +34,10 @@ module rv23_mmu_tb;
       if(mem_rsp_valid && mem_rsp_ready) mem_rsp_valid<=0;
       if(mem_valid && mem_ready) begin
         reads<=reads+1;mem_rsp_valid<=1;
+        if (mem_address==56'h80006008) begin
+          implicit_root_reads++;
+          if (mem_device) device_root_reads++;
+        end
         mem_error<=inject_error || mem_address[55:16]!=40'h0000008000;
         mem_data<=table_mem[mem_address[15:3]];
       end
@@ -180,6 +185,35 @@ module rv23_mmu_tb;
     put(32'h80008018,pte(56'h20000000,8'hcf));
     pbmte=0;check(64'h40003004,1,1,21,0,0,0,64'h20000004);pbmte=1;
 
+    // The implicit VS root read has its own G-stage memory type. It
+    // must not change the final access's type when both final PTEs use PMA.
+    put(32'h80009000,pte(56'h90000000,8'hdf));
+    for (int table_type=0;table_type<3;table_type++) begin
+      int saved_reads, saved_device_reads;
+      saved_reads=implicit_root_reads;
+      saved_device_reads=device_root_reads;
+      put(32'h80005000,pte(56'h80006000,8'h53)|(64'(table_type)<<61));
+      check(64'h40003004,1,1,0,32'h90000004,0);
+      if (implicit_root_reads-saved_reads!=1 ||
+          device_root_reads-saved_device_reads!=int'(table_type!=0))
+        $fatal(1,"G-stage implicit PTE memory type %0d",table_type);
+    end
+    before_reads=implicit_root_reads;
+    pbmte=0;
+    check(64'h40003004,1,1,21,0,0,1,64'h10000008);
+    pbmte=1;
+    put(32'h80005000,pte(56'h80006000,8'h53)|(64'd3<<61));
+    check(64'h40003004,1,1,21,0,0,1,64'h10000008);
+    if (implicit_root_reads!=before_reads) $fatal(1,"Rejected PTE memory type reached memory");
+    put(32'h80005000,pte(56'h80006000,8'h53));
+    put(32'h80008018,pte(56'h20000000,8'hcf)|(64'd3<<61));
+    check(64'h40003004,1,1,13);
+    put(32'h80008018,pte(56'h20000000,8'hcf));
+    put(32'h80009000,pte(56'h90000000,8'hdf)|(64'd3<<61));
+    check(64'h40003004,1,1,21,0,0,0,64'h20000004);
+    put(32'h80009000,pte(56'h90000000,8'hdf)|(64'd2<<61));
+    $display("PBMT PASS 9 final combinations, 3 implicit memory types, disabled and reserved faults");
+
     // A NAPOT leaf in each stage must preserve all four VPN bits.
     for (int index=0;index<16;index++) begin
       put(32'h80008080+index*8,pte(56'h20018000,8'hcf)|(64'd1<<63));
@@ -193,6 +227,26 @@ module rv23_mmu_tb;
     put(32'h80008100,pte(56'h20020000,8'hcf));
     put(32'h80009100,pte(56'h90024000,8'hdf)|(64'd1<<63));
     check(64'h40020008,1,1,21,0,0,0,64'h20020008); // reserved G NAPOT PPN
+    // A legal G-stage NAPOT region can back all three implicit VS PTE reads.
+    // Use read-only R/U/A mappings with D clear to distinguish the implicit
+    // read permission from the original store's final write permission.
+    put(32'h80000008,pte(56'h10001000,8'h01));
+    put(32'h80001000,pte(56'h10002000,8'h01));
+    put(32'h80002018,pte(56'h20000000,8'hcf));
+    for (int index=0;index<16;index++)
+      put(32'h80005000+index*8,pte(56'h80008000,8'h53)|(64'd1<<63));
+    check(64'h40003004,1,1,0,32'h90000004,2);
+    check(64'h40003004,2,1,0,32'h90000004,2);
+    for (int index=0;index<16;index++)
+      put(32'h80005000+index*8,pte(56'h80008000,8'h13)|(64'd1<<63));
+    check(64'h40003004,0,1,20,0,0,1,64'h10000008);
+    check(64'h40003004,1,1,21,0,0,1,64'h10000008);
+    check(64'h40003004,2,1,23,0,0,1,64'h10000008);
+    put(32'h80005000,pte(56'h80004000,8'h53)|(64'd1<<63));
+    check(64'h40003004,1,1,21,0,0,1,64'h10000008); // Reserved leaf PPN.
+    put(32'h80004400,pte(56'h80005000,8'h01)|(64'd1<<63));
+    check(64'h40003004,1,1,21,0,0,1,64'h10000008); // N on non-leaf.
+    $display("NAPOT PASS 2 implicit successes, 5 precise guest-page faults");
     vsatp=0;check(64'h20000004,1,1,0,32'h90000004,2);
     check(64'h0000040020000004,1,1,21);
     hgatp=64'h8000000000080001;check(64'h20000004,1,1,21);

@@ -771,16 +771,50 @@
       ],
       "open_items": [
         {
+          "id": "page_extensions.3",
+          "topic": "Review Svinval permission, address/ASID scope and ordering of the conservative invalidation implementation."
+        }
+      ],
+      "resolved_items": [
+        {
           "id": "page_extensions.1",
-          "topic": "Review PBMT attribute composition and ordering for host and two-stage guest accesses."
+          "topic": "Review PBMT attribute composition and ordering for host and two-stage guest accesses.",
+          "disposition": "Mapped host PMA override, VS/G composition and implicit PTE attributes. The current RTL passes nine final and three implicit memory-type checks, reserved and disabled cases, a native HLV.D old-model control, and the twelve host Svpbmt ordering scenarios.",
+          "review_document": "docs/RVA23_PROFILE_CONTRACT_REVIEW.md",
+          "checks": [
+            "run_mmu_checks.py",
+            "run_guest_pbmt_precedence.py",
+            "run_svpbmt_alias_order.py"
+          ],
+          "reports": [
+            "out/rva23/mmu.json",
+            "out/rva23/guest_pbmt_precedence/report.json",
+            "out/rva23/svpbmt_alias_order/report.json"
+          ],
+          "source_paths": [
+            "rtl/soc/rv23_mmu.sv",
+            "rtl/soc/rv23_page_walker.sv",
+            "rtl/soc/rv23_translation_port.sv"
+          ]
         },
         {
           "id": "page_extensions.2",
-          "topic": "Map NAPOT legal/reserved leaf encodings and implicit read restrictions."
-        },
-        {
-          "id": "page_extensions.3",
-          "topic": "Review Svinval permission, address/ASID scope and ordering of the conservative invalidation implementation."
+          "topic": "Map NAPOT legal/reserved leaf encodings and implicit read restrictions.",
+          "disposition": "Mapped Sv39 and Sv39x4 NAPOT leaf legality and page-bit composition. Current Sail comparisons cover 250 native load/store probes and reserved encodings. The MMU component also verifies successful implicit VS PTE reads and five precise G-stage faults for NAPOT permission and encoding restrictions.",
+          "review_document": "docs/RVA23_PROFILE_CONTRACT_REVIEW.md",
+          "checks": [
+            "run_mmu_checks.py",
+            "run_svnapot_contract.py"
+          ],
+          "reports": [
+            "out/rva23/mmu.json",
+            "out/rva23/svnapot_contract/report.json"
+          ],
+          "source_paths": [
+            "rtl/soc/rv23_mmu.sv",
+            "rtl/soc/rv23_page_walker.sv",
+            "rtl/soc/rv23_translation_port.sv"
+          ]
         }
       ]
     },

@@ -1139,7 +1139,7 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 148개 자기수정 사례와 기존 refill 경합 근거를 함께 사용해 해당 작업 주제를 닫았다.
 
 구체적인 다음 검토 주제는 [남은 규격 검토 작업 목록](RVA23_REMAINING_REVIEW.md)에
-정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 38개를 연결하며,
+정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 36개를 연결하며,
 기능 결함 수 또는 전체 규격 조항 수를 뜻하지 않는다. 인덱스·생성 문서의
 일치와 요구사항 누락/중복은 필수 감사가 확인한다. 실제 조항 충족 여부는
 각 연결 문서의 소스·실행·예외·상태·순서 근거를 검토해 판정해야 한다.
@@ -1200,3 +1200,67 @@ RTL/테스트 소스, 실행 파일과 원시 로그를 대조하고
 `python scripts/audit_instruction_fetch_visibility.py`로 RTL, 실행 파일,
 트레이스와 원시 로그를 다시 대조하고 `out/rva23/fetch_visibility_review.json`을
 생성한다. 이 근거로 `ifetch.2`를 닫았다.
+
+## Svpbmt의 접근 속성과 별칭 순서
+
+호스트 S-stage의 nonzero PBMT는 물리 주소의 PMA 속성을 덮어쓴다.
+게스트에서는 G-stage가 PMA 위에 중간 속성을 적용하고, nonzero
+VS-stage PBMT가 최종 속성으로 우선한다. `rv23_mmu`는 VS leaf의
+속성을 별도로 유지한 뒤 G-stage 결과와 합성한다. `menvcfg.PBMTE`는
+호스트와 G-stage에, 유효 `henvcfg.PBMTE`는 VS-stage에 적용된다.
+예약 값과 PBMTE가 꺼진 단계의 nonzero 값은 해당 단계의 예외가 된다.
+[Svpbmt 1.0 속성 합성 규칙](https://docs.riscv.org/reference/isa/v20240411/priv/svpbmt.html)
+
+VS 페이지 테이블을 읽는 암시적 접근은 그 PTE 주소에 대한 G-stage
+번역의 속성을 사용한다. `rv23_mmu_tb`는 첫 VS PTE 읽기에 PMA·NC·IO를
+각각 적용해 실제 `mem_device_o`를 대조한다. 두 최종 leaf가 PMA라면
+암시적 읽기의 속성은 최종 접근으로 전달되지 않는다. 비활성·예약
+G-stage PBMT는 실제 VS PTE 읽기 전에 거부되고, 암시적 접근의 GPA를
+보존한다. 최종 VS와 G leaf의 예약 값은 각각 page fault와 guest-page
+fault를 보고한다. 컴포넌트 회귀는 두 단계의 최종 조합 9개를 포함해
+117건을 통과했다.
+
+다른 캐시 속성을 가진 호스트 별칭은 `FENCE IORW,IORW`, `CBO.FLUSH`,
+`FENCE IORW,IORW`로 전환한다. 둘 다 비캐시 가능하다면 FENCE를
+사용한다. 현재 래퍼에서 같은 물리 주소를 접근하는 스칼라·벡터
+12개 조합이 Sail과 일치했고, 공유 D-Cache의 8-beat 리필, NC·IO의
+단일-beat 읽기, IO zero-stride 읽기 횟수를 각각 확인했다.
+
+```text
+python scripts/run_mmu_checks.py
+python scripts/run_svpbmt_alias_order.py
+python scripts/run_guest_pbmt_precedence.py
+```
+
+HS에서 실행한 비정렬 HLV.D는 두 단계의 최종 속성 9개 조합 중
+IO가 최종 속성인 4건만 access fault를 냈다. 현재 래퍼에서 MMU 파일
+하나만 이전 버전으로 바꾼 대조군은 같은 ELF의 여섯 번째 사례에서
+실패했다. 그 사례의 VS-stage는 NC이고 G-stage는 IO였으므로, 최종
+속성이 NC여야 한다. 이 근거로 `page_extensions.1`을 닫았다.
+
+## Svnapot 64KiB leaf와 암시적 PTE 읽기
+
+현재 walker는 Sv39/Sv39x4 레벨 0의 N 비트가 설정된 leaf에
+64KiB 인코딩을 허용한다. PPN 하위 패턴이 8일 때 VPN의 하위 네
+비트가 대응하는 물리 서브페이지를 고른다. N 비트가 있는 non-leaf
+및 나머지 레벨 0 하위 패턴은 해당 단계의 페이지 예외로 처리한다.
+64KiB PTE에서 만들어진 변환도 현재 번역 캐시에서는 요청한 4KiB
+페이지 단위로 저장한다.
+[Svnapot 1.0 명세](https://docs.riscv.org/reference/isa/v20240411/priv/svnapot.html)
+
+현재 SoC와 Sail에서 S/VS/G 및 VS+G 매핑의 load/store 250건을
+비교했다. 하위 패턴별 예약 예외 90건, 64KiB 안의 두 fetch 및
+4KiB 경계를 건너는 벡터 로드를 포함해 이벤트 9,716건이 일치했다.
+
+컴포넌트 시험은 VS 페이지 테이블의 세 페이지를 G-stage NAPOT
+영역에 두었다. 이 영역의 R/U/A 권한으로 원래 load와 store의
+암시적 PTE 읽기가 모두 성공했다. A가 꺼진 경우 원래 명령의
+fetch/load/store에 따라 guest-page fault가 달라졌으며, 예약
+PPN 및 N이 설정된 non-leaf도 거부됐다. 실패 다섯 건 모두 최초
+VS PTE의 GPA를 암시적 접근으로 보고했다. 이 근거로
+`page_extensions.2`를 닫았다.
+
+```text
+python scripts/run_mmu_checks.py
+python scripts/run_svnapot_contract.py
+```
