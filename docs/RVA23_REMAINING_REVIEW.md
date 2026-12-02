@@ -2,7 +2,7 @@
 
 이 문서는 `config/rva23_clause_review_index.json`에서 생성한 검토 작업 목록이다.
 RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그룹과
-35개 미완료 검토 주제를 연결한다. 이는 결함 35개라는 뜻이 아니다.
+34개 미완료 검토 주제를 연결한다. 이는 결함 34개라는 뜻이 아니다.
 또한 완전한 규격 조항 목록이나 구현·검증 완료 판정표가 아니다.
 
 각 주제를 닫을 때는 규격 조항, 실제 RTL 경로, 실행·예외·상태·순서의 근거와
@@ -35,7 +35,7 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 | supervisor | Ss1p13, Svbare, Sv39, Svade, Ssccptr | 3 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | supervisor_profile | Sstvecd, Sstvala, Sscounterenw, Ssu64xl | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | page_extensions | Svpbmt, Svinval, Svnapot | 0 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
-| timer | Sstc | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
+| timer | Sstc | 1 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | hpm | Sscofpmf | 2 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 | hypervisor | Sha, H, Ssstateen, Shcounterenw, Shvstvala, Shtvala, Shvstvecd, Shvsatpa, Shgatpa | 5 | [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md) |
 
@@ -250,8 +250,13 @@ RV64I와 필수 확장 58개를 포함한 59개 요구사항, 22개 구현 그�
 
 ## timer: Sstc
 
-- [ ] `timer.1` — Review compare update, pending recomputation, timer wrap and htimedelta arithmetic.
 - [ ] `timer.2` — Map direct/alias CSR gating and timer interrupt routing for S/VS/U/VU contexts.
+- [x] `timer.1` — Review compare update, pending recomputation, timer wrap and htimedelta arithmetic.
+
+검토 결론: Mapped unsigned supervisor comparison, commit-time compare writes, modulo-64 guest time and independent timer and injected pending sources. Current native host and guest tests observe wrap, compare updates and deassertion, and real S/VS timer delivery with the injection source clear.
+
+근거: [RVA23_PROFILE_CONTRACT_REVIEW.md](RVA23_PROFILE_CONTRACT_REVIEW.md)
+
 
 ## hpm: Sscofpmf
 

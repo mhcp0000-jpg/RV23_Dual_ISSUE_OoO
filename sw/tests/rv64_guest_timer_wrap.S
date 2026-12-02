@@ -66,7 +66,12 @@ hs_entry:
   pending 0
   li t0,0x40
   csrw hideleg,t0
+#ifdef TIMER_COMPARE_DELIVERY
+  li t0,0x10000
+  csrw vstimecmp,t0          # Timer only, with the injection source clear.
+#else
   csrw hvip,t0
+#endif
   li t0,0x20
   csrw vsie,t0
   csrw vsstatus,zero        # Enter VS with interrupts disabled.
@@ -107,6 +112,10 @@ hs_trap:
   bne t0,t1,fail
   pending 0x40
   csrw hvip,zero
+#ifdef TIMER_COMPARE_DELIVERY
+  li t0,0x20000
+  csrw vstimecmp,t0
+#endif
   pending 0
   lui t0,0x10000
   li t1,0x54494d57

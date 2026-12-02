@@ -1139,7 +1139,7 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 148개 자기수정 사례와 기존 refill 경합 근거를 함께 사용해 해당 작업 주제를 닫았다.
 
 구체적인 다음 검토 주제는 [남은 규격 검토 작업 목록](RVA23_REMAINING_REVIEW.md)에
-정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 35개를 연결하며,
+정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 34개를 연결하며,
 기능 결함 수 또는 전체 규격 조항 수를 뜻하지 않는다. 인덱스·생성 문서의
 일치와 요구사항 누락/중복은 필수 감사가 확인한다. 실제 조항 충족 여부는
 각 연결 문서의 소스·실행·예외·상태·순서 근거를 검토해 판정해야 한다.
@@ -1299,3 +1299,33 @@ python scripts/run_guest_ifetch_inval.py
 ```
 
 이 근거로 `page_extensions.3`을 닫았다.
+
+
+## Sstc 비교 갱신과 64비트 산술
+
+CLINT의 `mtime`과 `stimecmp`를 unsigned 64비트로 비교해 STIP를
+계산한다. `stimecmp` 갱신은 retire된 CSR 쓰기에서 적용된다.
+게스트는 `mtime + htimedelta`의 하위 64비트를 `vstimecmp`와
+unsigned 비교하며, 비교 결과와 `hvip.VSTIP` 주입이 독립적인 두
+pending 원인이다.
+[Sstc 1.0](https://docs.riscv.org/reference/isa/v20250508/priv/sstc.html)
+
+현재 SoC의 호스트 시험은 `mtime`을 부호 비트 경계와 64비트 wrap
+경계 양쪽 값에 놓아 STIP를 읽었다. 이어서 비교기만으로 S-mode에
+cause 5 인터럽트를 전달했다. 핸들러가 높은 `stimecmp`로 갱신하자
+pending이 해제됐고, 예상한 EPC로 복귀해 재진입 없이 실행됐다.
+
+게스트 시험 두 버전은 같은 64비트 가상 시간 경계 및 pending 상태를
+검사한다. 한 버전은 `hvip`만으로, 다른 버전은 `hvip.VSTIP=0`인 상태에서
+`vstimecmp` 비교만으로 VS cause 5를 전달했다. 비교기 버전에서 높은
+`vstimecmp`를 쓰면 pending이 해제됨을 확인했다. 비교와 주입이 동시에
+참일 때 주입만 지워도 타이머 pending이 유지되는 것도 확인했다.
+
+```text
+python scripts/run_sstc_compare.py
+python scripts/run_guest_timer_wrap.py
+python scripts/run_guest_timer_wrap.py --compare-delivery
+```
+
+이 근거로 `timer.1`을 닫았다. 직접·별칭 CSR 권한과 더 낮은 권한에서
+인터럽트가 전달되는 경로는 `timer.2`에서 계속 추적한다.

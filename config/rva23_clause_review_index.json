@@ -848,12 +848,30 @@
       ],
       "open_items": [
         {
-          "id": "timer.1",
-          "topic": "Review compare update, pending recomputation, timer wrap and htimedelta arithmetic."
-        },
-        {
           "id": "timer.2",
           "topic": "Map direct/alias CSR gating and timer interrupt routing for S/VS/U/VU contexts."
+        }
+      ],
+      "resolved_items": [
+        {
+          "id": "timer.1",
+          "topic": "Review compare update, pending recomputation, timer wrap and htimedelta arithmetic.",
+          "disposition": "Mapped unsigned supervisor comparison, commit-time compare writes, modulo-64 guest time and independent timer and injected pending sources. Current native host and guest tests observe wrap, compare updates and deassertion, and real S/VS timer delivery with the injection source clear.",
+          "review_document": "docs/RVA23_PROFILE_CONTRACT_REVIEW.md",
+          "checks": [
+            "run_sstc_compare.py",
+            "run_guest_timer_wrap.py"
+          ],
+          "reports": [
+            "out/rva23/sstc_compare/report.json",
+            "out/rva23/guest_timer_wrap/report.json",
+            "out/rva23/guest_timer_wrap_compare/report.json"
+          ],
+          "source_paths": [
+            "rtl/soc/rv_clint.sv",
+            "rtl/backend/rv_csr_file.sv",
+            "rtl/backend/rv_hypervisor_csrs.sv"
+          ]
         }
       ]
     },
