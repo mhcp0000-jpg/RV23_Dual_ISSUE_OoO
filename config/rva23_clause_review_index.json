@@ -765,16 +765,11 @@
         "Svinval",
         "Svnapot"
       ],
-      "review_status": "partial",
+      "review_status": "reviewed",
       "reviews": [
         "docs/RVA23_PROFILE_CONTRACT_REVIEW.md"
       ],
-      "open_items": [
-        {
-          "id": "page_extensions.3",
-          "topic": "Review Svinval permission, address/ASID scope and ordering of the conservative invalidation implementation."
-        }
-      ],
+      "open_items": [],
       "resolved_items": [
         {
           "id": "page_extensions.1",
@@ -813,6 +808,29 @@
           "source_paths": [
             "rtl/soc/rv23_mmu.sv",
             "rtl/soc/rv23_page_walker.sv",
+            "rtl/soc/rv23_translation_port.sv"
+          ]
+        },
+        {
+          "id": "page_extensions.3",
+          "topic": "Review Svinval permission, address/ASID scope and ordering of the conservative invalidation implementation.",
+          "disposition": "Mapped Svinval permission and ordering through precise retire and conservative whole-cache translation invalidation. Current S-mode remaps cover all four rs1/rs2 scope forms, a standalone SINVAL and a stale no-SINVAL control. Guest fetch remaps and five-mode permission cases independently exercise the virtual path.",
+          "review_document": "docs/RVA23_PROFILE_CONTRACT_REVIEW.md",
+          "checks": [
+            "run_svinval_integration.py",
+            "run_guest_ifetch_inval.py",
+            "run_privileged_instruction_matrix.py"
+          ],
+          "reports": [
+            "out/rva23/svinval/report.json",
+            "out/rva23/guest_ifetch_inval/report.json",
+            "out/rva23/privileged_instruction_matrix/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv_decode2.sv",
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv_csr_file.sv",
+            "rtl/rv_ooo_core.sv",
             "rtl/soc/rv23_translation_port.sv"
           ]
         }

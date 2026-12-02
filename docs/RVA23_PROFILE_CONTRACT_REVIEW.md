@@ -1139,7 +1139,7 @@ PMA 속성의 벡터 원소 읽기 4건을 확인했다. 동일 ELF의 Sail·RTL
 148개 자기수정 사례와 기존 refill 경합 근거를 함께 사용해 해당 작업 주제를 닫았다.
 
 구체적인 다음 검토 주제는 [남은 규격 검토 작업 목록](RVA23_REMAINING_REVIEW.md)에
-정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 36개를 연결하며,
+정리한다. 요구사항 59개·구현 그룹 22개와 열린 검토 주제 35개를 연결하며,
 기능 결함 수 또는 전체 규격 조항 수를 뜻하지 않는다. 인덱스·생성 문서의
 일치와 요구사항 누락/중복은 필수 감사가 확인한다. 실제 조항 충족 여부는
 각 연결 문서의 소스·실행·예외·상태·순서 근거를 검토해 판정해야 한다.
@@ -1264,3 +1264,38 @@ VS PTE의 GPA를 암시적 접근으로 보고했다. 이 근거로
 python scripts/run_mmu_checks.py
 python scripts/run_svnapot_contract.py
 ```
+
+
+## Svinval 권한과 번역 무효화 순서
+
+`SFENCE.W.INVAL → SINVAL.VMA → SFENCE.INVAL.IR` 배치는 앞선 PTE
+저장, 무효화, 후속 암시적 번역 읽기를 순서대로 연결한다. 단순 구현은
+`SINVAL.VMA`에 `SFENCE.VMA`에 해당하는 강한 동작을 사용할 수 있다.
+현재 RTL은 관련 명령을 직렬화하고, 성공한 retire에서 I/D 및 게스트
+번역 경로에 공통 무효화를 전달한다. 주소나 ASID로 항목을 걸러내지
+않아 해당 범위에 필요한 엔트리를 모두 포함한다. 번역 캐시의 전체
+무효화는 규격에서 허용하는 구현 선택이다.
+[Svinval 1.0 명세](https://docs.riscv.org/reference/isa/v20240411/priv/svinval.html) ·
+[SFENCE.VMA 주소·ASID 범위](https://docs.riscv.org/reference/isa/priv/supervisor.html)
+
+- 현재 Sv39 시험은 `satp.ASID=0x52`로 실행한다. 주소와 ASID를 각각
+  지정하거나 x0를 쓰는 네 조합에서 기존 매핑을 먼저 읽고 PTE를
+  바꾼다. W.INVAL, SINVAL, INVAL.IR 뒤의 load가 새 물리 주소를 읽는
+  것을 retire 기록에서 확인했다. 추가 사례는 다른 무효화 명령 없이
+  현재 RTL의 강한 SINVAL 동작을 확인한다. 이 SINVAL을 NOP으로 바꾼
+  대조군은 이전 값을 읽었다.
+- 현재 권한 매트릭스의 관련 다섯 형식 100개는 M/HS/VS/U/VU에서 TVM과
+  VTVM을 조합한다. W.INVAL과 INVAL.IR는 S/VS에서 두 비트와 무관하게
+  허용되고, 차단된 SINVAL/HINVAL은 실행 모드와 제어값에 맞는 예외를
+  보고했다.
+- 게스트 명령어 시험은 HINVAL.GVMA, HINVAL.VVMA와 VS SINVAL을
+  각각 배치로 시행했다. 두 주소에서 재매핑 전후 fetch 결과 8건 및
+  Sail과 RTL의 이벤트 2,880건이 일치했다.
+
+```text
+python scripts/run_svinval_integration.py
+python scripts/run_privileged_instruction_matrix.py
+python scripts/run_guest_ifetch_inval.py
+```
+
+이 근거로 `page_extensions.3`을 닫았다.
