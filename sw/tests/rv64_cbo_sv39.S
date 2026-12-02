@@ -1,10 +1,20 @@
 .section .text.init,"ax"
 .option norvc
 .globl _start
+.macro fault_all address, cause
+  li s1,\address
+  li a4,\cause
+  mv a5,s1
+  cbo.inval (s1)
+  cbo.clean (s1)
+  cbo.flush (s1)
+  cbo.zero (s1)
+.endm
+
 _start:
   lui t0,0x02000
   sw zero,0(t0)
-  la t0,fail
+  la t0,m_trap
   csrw mtvec,t0
   li t0,-1
   csrw pmpaddr0,t0
@@ -34,7 +44,15 @@ _start:
   li t0,(0x80031000 >> 2) | 0x43
   sd t0,32(t1)
   li t0,(0x80032000 >> 2) | 0x47
-  sd t0,40(t1)                  # W=1, A=1, D=0 -> AMO store page fault
+  sd t0,40(t1)                  # W=1, A=1, D=0
+  li t0,(0x90000000 >> 2) | 0xc7
+  sd t0,56(t1)                  # Valid translation, unimplemented PA
+  li t0,(0x80036000 >> 2) | 0xc7
+  sd t0,72(t1)                  # Read-only physical PMP block
+  li t0,(0x80037000 >> 2) | 0xc7
+  sd t0,80(t1)                  # Physical PMP denies both R and W
+  li t0,(0x02000000 >> 2) | 0xc7
+  sd t0,88(t1)                  # CLINT has no CBO.ZERO PMA
   li t0,(0x80034000 >> 2) | 0xd7
   sd t0,64(t1)                  # user RW, SUM initially clear
   li t0,(0x80050000 >> 2) | 0xc7 | (1 << 61)
@@ -66,7 +84,20 @@ _start:
   sfence.vma
   la t0,s_trap
   csrw stvec,t0
-  li t0,0xb080
+  li t0,99
+  li t1,0x80036000
+  sd t0,0(t1)
+  li t1,0x80037000
+  sd t0,0(t1)
+  li t0,(0x80036000 >> 2) | 7
+  csrw pmpaddr0,t0
+  li t0,(0x80037000 >> 2) | 7
+  csrw pmpaddr1,t0
+  li t0,-1
+  csrw pmpaddr2,t0
+  li t0,0x1f1819
+  csrw pmpcfg0,t0
+  li t0,0xb084
   csrw medeleg,t0
   la t0,s_entry
   csrw mepc,t0
@@ -101,11 +132,26 @@ s_entry:
   ld t1,0(s1)
   li t2,20
   bne t1,t2,fail
-  li s1,0x40006003
+  fault_all 0x40006003,15      # Invalid PTE reports store-page fault for all forms.
+  fault_all 0x40007003,7       # Valid PTE cannot grant unsupported PMA.
+  li s1,0x40009003
+  cbo.inval (s1)
+  cbo.clean (s1)
+  cbo.flush (s1)
+  li a4,7
   mv a5,s1
-  cbo.clean (s1)               # load-side translation fault reports store cause
-  cbo.zero (s1)
-  li t0,4
+  cbo.zero (s1)                # PMP allows R, while ZERO requires W.
+  ld t1,-3(s1)
+  li t2,99
+  bne t1,t2,fail
+  fault_all 0x4000a003,7       # Physical PMP denial applies to every form.
+  li s1,0x4000b003
+  mv a5,s1
+  cbo.zero (s1)                # Physical device does not support ZERO.
+drop_gates:
+  ecall
+  fault_all 0x40006003,2       # A disabled opcode outranks the same invalid PTE.
+  li t0,20
   bne s6,t0,fail
   lui t0,0x10000
   li t1,0x43425639
@@ -116,13 +162,35 @@ s_entry:
 s_trap:
   csrr t4,scause
   bne t4,a4,fail
+  li t5,2
+  mv t6,a5
+  bne t4,t5,check_tval
+  csrr t5,sepc
+  lwu t6,0(t5)
+check_tval:
   csrr t4,stval
-  bne t4,a5,fail
+  bne t4,t6,fail
   addi s6,s6,1
   csrr t4,sepc
   addi t4,t4,4
   csrw sepc,t4
   sret
+m_trap:
+  csrr t4,mcause
+  li t5,9
+  bne t4,t5,fail
+  csrr t4,mepc
+  la t5,drop_gates
+  bne t4,t5,fail
+  li t5,0x80037000
+  ld t5,0(t5)
+  li t6,99
+  bne t5,t6,fail
+  li t5,1 << 62
+  csrw menvcfg,t5             # Keep PBMT on for the test-host MMIO page.
+  addi t4,t4,4
+  csrw mepc,t4
+  mret
 fail:
   lui t0,0x10000
   li t1,1

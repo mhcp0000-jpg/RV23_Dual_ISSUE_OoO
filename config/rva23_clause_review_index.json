@@ -421,10 +421,6 @@
       ],
       "open_items": [
         {
-          "id": "cmo.2",
-          "topic": "Map translation/PMP/PMA and permission-fault priority for each CBO."
-        },
-        {
           "id": "cmo.3",
           "topic": "Connect write-response, invalidation and concurrent accepted-write ownership to the CMO ordering clauses."
         }
@@ -446,6 +442,29 @@
             "rtl/backend/rv23_cbo_head.sv",
             "rtl/soc/rv23_core.sv",
             "rtl/soc/rv23_cache.sv"
+          ]
+        },
+        {
+          "id": "cmo.2",
+          "topic": "Map translation/PMP/PMA and permission-fault priority for each CBO.",
+          "disposition": "Mapped envcfg gates before translation, management read versus ZERO write and D checks, then block-wide PMP and PMA. Current SoC tests check 20 faults for all four CBOs across those paths, 255 privilege-gate cases, and tagged guest address fault metadata.",
+          "review_document": "docs/RVA23_CMO_CLAUSE_REVIEW.md",
+          "checks": [
+            "run_cbo_sv39_integration.py",
+            "run_cbo_permission_matrix.py",
+            "run_guest_pointer_mask_faults.py"
+          ],
+          "reports": [
+            "out/rva23/cbo_sv39/report.json",
+            "out/rva23/cbo_permissions/report.json",
+            "out/rva23/guest_pointer_mask_faults/report.json"
+          ],
+          "source_paths": [
+            "rtl/backend/rv23_cbo_head.sv",
+            "rtl/backend/rv_backend.sv",
+            "rtl/backend/rv_pmp.sv",
+            "rtl/soc/rv23_pkg.sv",
+            "rtl/soc/rv23_pointer_mask.sv"
           ]
         }
       ]

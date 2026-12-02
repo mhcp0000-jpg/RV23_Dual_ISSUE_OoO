@@ -77,3 +77,39 @@ I/D AXI 포트의 수락된 주소와 실제 SRAM 요청의 주소를 대조했�
 캐시 복사본의 효과를 검사한다. 코드 변경 뒤 frontend 가시성은 FENCE.I
 계약으로 추적하고, 쓰기 응답과 외부 쓰기 간섭의 순서는 `cmo.3`에서
 별도로 다룬다.
+
+
+## CBO의 권한과 주소 폴트 우선순위
+
+`rv23_cbo_head`는 실행 모드의 envcfg 권한을 확인한 다음 주소 번역을
+시작한다. 허용된 management 명령은 읽기 권한으로 번역하고, ZERO는
+쓰기 권한과 D bit를 요구한다. 번역에 실패하면 읽기 쪽 번역에서 받은
+원인도 CBO의 store fault 계열로 보고한다. 번역 후에는 물리 블록 시작을
+64바이트 경계에 맞춰 PMP를 검사하고 PMA로 대상 지원 여부를 결정한다.
+이 검사들 뒤에만 캐시 무효화 또는 ZERO 쓰기를 시작한다.
+[CMO 1.0의 번역·PMP·PMA 규칙](https://docs.riscv.org/reference/isa/unpriv/cmo.html)
+
+확장한 S-mode Sv39 시험에서 다음 CBO 폴트 20건의 원인과 `tval`이
+일치했다. 권한 오류는 원래 명령어를, 주소 오류는 블록 안의 원래 비정렬
+유효 주소를 보고했다.
+
+| 조건 | 관찰 |
+| --- | --- |
+| R-only PTE 또는 D=0 PTE | Management는 허용되고 ZERO에 store page fault 2건 |
+| 미매핑 VA | 권한 활성 시 모든 CBO에서 store page fault 4건 |
+| 같은 미매핑 VA에서 envcfg 접근 차단 | 모든 CBO에서 illegal instruction 4건 |
+| VA가 정상 번역되는 물리 주소 홀 | 모든 CBO에서 store access fault 4건 |
+| 물리 PMP가 읽기 전용 또는 모든 접근 차단 | 읽기 전용에서 management 허용, ZERO 실패. 전체 차단에서 네 형식 모두 실패. Store access fault 총 5건 |
+| CLINT의 ZERO 비지원 PMA | store access fault 1건 |
+
+PTE·PMP가 차단한 대상의 데이터가 유지되는 것도 확인했다. M/HS/U/VS/VU
+envcfg 권한 시험을 현재 래퍼에서 다시 실행해 255건 중 성공 128건,
+illegal instruction 96건, virtual instruction 31건을 확인했다. 게스트
+주소 태그 제거와 G-stage fault 메타데이터 시험도 통과했다. 이 범위의
+번역·보호 검토로 `cmo.2`를 닫았다.
+
+```text
+python scripts/run_cbo_sv39_integration.py
+python scripts/run_cbo_permission_matrix.py
+python scripts/run_guest_pointer_mask_faults.py
+```

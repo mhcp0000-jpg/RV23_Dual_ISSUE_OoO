@@ -1,9 +1,14 @@
 """Execute real S-mode virtual memory with precise pre-commit page faults."""
 import csv,json
-from sim_runner import ROOT,Simulator,GCC,sha,dump
+from sim_runner import ROOT,Simulator,GCC,sha,dump,source_inputs
 folder=ROOT/'out/rva23/cbo_sv39';folder.mkdir(parents=True,exist_ok=True)
-model=json.loads((ROOT/'out/rva23/scalar/model.json').read_text())
-assert '-GHAS_MMU=1' in model['params']
+model_path=ROOT/'out/rva23/hypervisor_integration/model.json'
+if not model_path.exists():
+    model_path=ROOT/'out/rva23/scalar/model.json'
+model=json.loads(model_path.read_bytes())
+assert {'-GXLEN=64','-GHAS_MMU=1','-GHAS_CBO=1'} <= set(model['params'])
+rtl=source_inputs((ROOT/'rtl/filelist.f').read_text(encoding='utf-8').splitlines())
+assert all(model['inputs'].get(name)==digest for name,digest in rtl.items())
 rom='tb/fixtures/bootrom/bootrom_host_jump64.hex'
 def fresh():
     for p,h in model['inputs'].items():assert sha(ROOT/p)==h,p
@@ -21,13 +26,21 @@ with Simulator() as sim:
     with trace.open(newline='') as stream:rows=list(csv.DictReader(stream))
     traps=[r for r in rows if r['trap']=='1' and int(r['pc'],16)>=0x80000000 or
            (r['trap']=='1' and 0x40000000<=int(r['pc'],16)<0x50000000)]
-    assert [int(r['cause']) for r in traps]==[15,15,15,15],traps
-    assert [int(r['tval'],16) for r in traps]==[
-        0x40004003,0x40005003,0x40006003,0x40006003]
-    report={'passed':True,'scope':'Integrated CBO management read permission without D, CBO.ZERO write/D faults, and store fault causes',
-        'model_inputs':model['inputs'],'binary':model['binary'],'binary_sha256':model['binary_sha256'],
+    opcodes=[funct12 << 20 | 0x4a00f for funct12 in (0,1,2,4)]
+    expected=[
+        (15,0x40004003),(15,0x40005003),
+        *[(15,0x40006003)]*4,*[(7,0x40007003)]*4,
+        (7,0x40009003),*[(7,0x4000a003)]*4,(7,0x4000b003),(9,0),
+        *[(2,word) for word in opcodes],
+    ]
+    actual=[(int(row['cause']),int(row['tval'],16)) for row in traps]
+    assert actual==expected,actual
+    for first in (2,6,11,17):
+        assert [int(row['instruction'],16) for row in traps[first:first+4]]==opcodes
+    report={'passed':True,'scope':'Integrated CBO envcfg priority, Sv39, block PMP and physical PMA',
+        'generator_sha256':sha(__file__), 'model_inputs':model['inputs'],'binary':model['binary'],'binary_sha256':model['binary_sha256'],
         'elf':elf.relative_to(ROOT).as_posix(),'elf_sha256':sha(elf),'source_sha256':sha(ROOT/'sw/tests/rv64_cbo_sv39.S'),
         'runtime_inputs':{rom:sha(ROOT/rom)},'run':run,'trace_sha256':sha(trace),
         'traps':[{k:r[k] for k in ['pc','instruction','cause','tval']} for r in traps]}
     dump(folder/'report.json',report)
-    print('PASS RV64 CBO with Sv39 read-only/D-bit faults and unchanged denied targets',flush=True)
+    print('PASS RV64 CBO: 20 precise faults across envcfg, Sv39, PMP and PMA',flush=True)
